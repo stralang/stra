@@ -1,3 +1,4 @@
+#include "common/defer.hpp"
 #include "define.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/uir.hpp"
@@ -73,6 +74,10 @@ void analyseFunction(UIRAnalyser *analyser, UIRValue *inst) {
   analyser->function_stack.push(stack_entry);
 
   // Analyse Body
+  uint32_t prev_instance_id = analyser->current_instance;
+  defer(analyser->current_instance = prev_instance_id);
+  analyser->current_instance = analyser->createInstance();
+
   if (inst->function.undefined) {
     computeUndefinedFnType(analyser, inst);
   } else if (inst->function.blocks.length > 0) {
