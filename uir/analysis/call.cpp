@@ -1,6 +1,7 @@
 #include "define.hpp"
 #include "rir/constant.hpp"
 #include "uir/analysis/analysis.hpp"
+#include "uir/literal.hpp"
 #include "uir/uir.hpp"
 
 void analyseComptimeCall(UIRAnalyser *analyser, UIRValue *inst,
@@ -84,9 +85,14 @@ void analyseCall(UIRAnalyser *analyser, UIRValue *inst) {
 
     // The receiver is only valid if it is not a TypeId or Namespace
     bool receiver_is_valid =
-        receiver_resolved->kind != UIRResolvedKind::Literal ||
-        (receiver_resolved->literal.data.kind != UIRRawDataKind::TypeId &&
-         receiver_resolved->literal.data.kind != UIRRawDataKind::Namespace);
+        receiver_resolved->kind != UIRResolvedKind::Literal;
+    if (!receiver_is_valid) {
+      receiver_is_valid =
+          (receiver_resolved->literal.data.kind != UIRRawDataKind::Pointer ||
+           receiver_resolved->literal.data.ptr.kind == UIRPlaceKind::Inst) &&
+          receiver_resolved->literal.data.kind != UIRRawDataKind::TypeId &&
+          receiver_resolved->literal.data.kind != UIRRawDataKind::Namespace;
+    }
 
     if (receiver_is_valid) {
       expect(fn_type->function.arguments.len >= 1,
