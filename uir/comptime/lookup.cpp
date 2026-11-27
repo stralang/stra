@@ -10,31 +10,44 @@ Option<UIRLiteral> executeLookup(UIRComptime *state, ComptimeStackFrame *frame,
   uint32_t prev_instance_id = state->analyser->current_instance;
   defer(state->analyser->current_instance = prev_instance_id);
 
+  // Dereference Pointer
+  UIRLiteral real_lit = parent_lit;
+  if (real_lit.data.kind == UIRRawDataKind::Pointer) {
+    if (real_lit.data.ptr.kind == UIRPlaceKind::Raw) {
+      real_lit.data = *real_lit.data.ptr.data;
+    }
+
+    if (real_lit.lit_type.isSome()) {
+      RIRType *ty = state->ctx->getType(real_lit.lit_type.get());
+      real_lit.lit_type = ty->pointer.child;
+    }
+  }
+
+  // Read
   Option<Slice<UIRValueId>> opt_definitions;
-  if (parent_lit.data.kind == UIRRawDataKind::TypeId) {
-    RIRType *parent_typeid =
-        state->analyser->ctx->getType(parent_lit.data._typeid);
-    if (parent_typeid->kind == RIRTypeKind::Struct) {
-      auto extras = state->analyser->type_extras.get(parent_lit.data._typeid);
+  if (real_lit.data.kind == UIRRawDataKind::TypeId) {
+    RIRType *lit_typeid = state->analyser->ctx->getType(real_lit.data._typeid);
+    if (lit_typeid->kind == RIRTypeKind::Struct) {
+      auto extras = state->analyser->type_extras.get(real_lit.data._typeid);
       UIRScope *definitions =
           state->ctx->getScope(extras->creator->_struct.definitions);
       state->analyser->current_instance = extras->instance_id;
       opt_definitions = definitions->list.slice();
-    } else if (parent_typeid->kind == RIRTypeKind::Enum) {
-      auto extras = state->analyser->type_extras.get(parent_lit.data._typeid);
+    } else if (lit_typeid->kind == RIRTypeKind::Enum) {
+      auto extras = state->analyser->type_extras.get(real_lit.data._typeid);
       UIRScope *definitions =
           state->ctx->getScope(extras->creator->_enum.definitions);
       state->analyser->current_instance = extras->instance_id;
       opt_definitions = definitions->list.slice();
-    } else if (parent_typeid->kind == RIRTypeKind::Union) {
-      auto extras = state->analyser->type_extras.get(parent_lit.data._typeid);
+    } else if (lit_typeid->kind == RIRTypeKind::Union) {
+      auto extras = state->analyser->type_extras.get(real_lit.data._typeid);
       UIRScope *definitions =
           state->ctx->getScope(extras->creator->_union.definitions);
       state->analyser->current_instance = extras->instance_id;
       opt_definitions = definitions->list.slice();
     }
-  } else if (parent_lit.data.kind == UIRRawDataKind::Namespace) {
-    UIRScope *definitions = state->ctx->getScope(parent_lit.data._namespace);
+  } else if (real_lit.data.kind == UIRRawDataKind::Namespace) {
+    UIRScope *definitions = state->ctx->getScope(real_lit.data._namespace);
     opt_definitions = definitions->list.slice();
   }
 
