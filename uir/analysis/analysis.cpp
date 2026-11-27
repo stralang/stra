@@ -2,6 +2,7 @@
 #include "../literal.hpp"
 #include "../uir.hpp"
 #include "allocator.hpp"
+#include "common/defer.hpp"
 #include "define.hpp"
 #include "rir/constant.hpp"
 #include "rir/debug.hpp"
@@ -647,6 +648,10 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     analyser->comptime_state.popStack();
 
     // Analyse definitions
+    uint32_t prev_instance_id = analyser->current_instance;
+    defer(analyser->current_instance = prev_instance_id);
+    analyser->current_instance =
+        analyser->type_extras.get(struct_type_id)->instance_id;
     analyseScope(analyser, analyser->ctx->getScope(inst->_struct.definitions));
     break;
   }
@@ -666,6 +671,10 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     analyser->comptime_state.popStack();
 
     // Analyse definitions
+    uint32_t prev_instance_id = analyser->current_instance;
+    defer(analyser->current_instance = prev_instance_id);
+    analyser->current_instance =
+        analyser->type_extras.get(enum_type_id)->instance_id;
     analyseScope(analyser, analyser->ctx->getScope(inst->_enum.definitions));
     break;
   }
@@ -685,6 +694,10 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     analyser->comptime_state.popStack();
 
     // Analyse definitions
+    uint32_t prev_instance_id = analyser->current_instance;
+    defer(analyser->current_instance = prev_instance_id);
+    analyser->current_instance =
+        analyser->type_extras.get(union_type_id)->instance_id;
     analyseScope(analyser, analyser->ctx->getScope(inst->_enum.definitions));
     break;
   }
@@ -754,8 +767,7 @@ void UIRAnalyser::init(Allocator *allocator) {
   this->comptime_state.analyser = this;
 
   // RIR
-  this->resolved_mapping.init(allocator, 4096);
-  this->resolved_block_mapping.init(allocator, 512);
+  this->instances.init(allocator, 64);
   this->type_extras.init(allocator, 512);
   this->mangled_name_cache.init(allocator, 128);
   this->function_stack.init(allocator, 32);
@@ -765,6 +777,8 @@ void UIRAnalyser::init(Allocator *allocator) {
   this->rir_ctx->types = this->ctx->types;
   this->builder.ctx = this->rir_ctx;
 
+  this->current_instance = this->createInstance();
+
   for (size_t i = 0; i < this->ctx->modules.len(); i++) {
     RIRModule mod = {.id = (uint32_t)i};
     mod.init(this->rir_ctx->allocator, this->rir_ctx->allocator);
@@ -773,26 +787,64 @@ void UIRAnalyser::init(Allocator *allocator) {
 }
 
 void UIRAnalyser::deinit() {
+  for (size_t i = 0; i < this->instances.length; i++) {
+    UIRInstance *instance = this->instances.getPtrUnchecked(i);
+    instance->resolved_mapping.deinit();
+    instance->resolved_block_mapping.deinit();
+  }
+  this->instances.deinit();
+
   this->arena.deinit();
-  this->resolved_mapping.deinit();
-  this->resolved_block_mapping.deinit();
   this->type_extras.deinit();
   this->mangled_name_cache.deinit();
   this->function_stack.deinit();
 }
 
 UIRResolved *UIRAnalyser::getResolvedInst(UIRValueId inst) {
-  return this->resolved_mapping.get(inst);
+  UIRInstance *instance = this->instances.getPtr(this->current_instance);
+  UIRResolved *resolved = nullptr;
+  while (true) {
+    resolved = instance->resolved_mapping.get(inst);
+    if (resolved != nullptr || instance->id == instance->parent) {
+      break;
+    }
+
+    instance = this->instances.getPtr(instance->parent);
+  }
+
+  return resolved;
 }
 
 RIRBlockId *UIRAnalyser::getRIRBlock(UIRBlockId block) {
-  return this->resolved_block_mapping.get(block);
+  UIRInstance *instance = this->instances.getPtr(this->current_instance);
+  RIRBlockId *resolved = nullptr;
+  while (true) {
+    resolved = instance->resolved_block_mapping.get(block);
+    if (resolved != nullptr || instance->id == instance->parent) {
+      break;
+    }
+
+    instance = this->instances.getPtr(instance->parent);
+  }
+
+  return resolved;
 }
 
 void UIRAnalyser::addResolvedInst(UIRValueId inst, UIRResolved resolved) {
-  this->resolved_mapping.insert(inst, resolved);
+  UIRInstance *instance = this->instances.getPtr(this->current_instance);
+  instance->resolved_mapping.insert(inst, resolved);
 }
 
 void UIRAnalyser::mapRIRBlock(UIRBlockId uir, RIRBlockId rir) {
-  this->resolved_block_mapping.insert(uir, rir);
+  UIRInstance *instance = this->instances.getPtr(this->current_instance);
+  instance->resolved_block_mapping.insert(uir, rir);
+}
+
+uint32_t UIRAnalyser::createInstance() {
+  UIRInstance instance = {.id = (uint32_t)this->instances.length,
+                          .parent = this->current_instance};
+  instance.resolved_mapping.init(this->allocator, 512);
+  instance.resolved_block_mapping.init(this->allocator, 64);
+  this->instances.push(instance);
+  return instance.id;
 }

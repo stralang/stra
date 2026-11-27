@@ -1,0 +1,27 @@
+getType :: comptime fn(a: bool) typeid {
+  ty := f32;
+  if a {
+    ty = i32;
+  }
+
+  return struct {
+    a: ty
+
+    method :: fn() i32 {
+      return 1234;
+    }
+  };
+}
+
+TYPE_A :: getType(true);
+TYPE_B :: getType(false);
+
+main :: fn() i32 {
+  dataA :: TYPE_A { a = 20 };
+  dataB :: TYPE_B { a = 2.0 };
+
+  resultA := TYPE_A.method();
+  resultB := TYPE_B.method();
+
+  return !(dataA.a == 20 && dataB.a == 2.0 && resultA == resultB) as i32;
+}

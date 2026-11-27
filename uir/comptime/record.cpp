@@ -8,7 +8,9 @@ void computeStructType(UIRComptime *state, UIRValue *inst,
   ComptimeStackFrame *frame = state->currentStack();
 
   // Setup extras
-  state->analyser->type_extras.insert(struct_type_id, {.creator = inst});
+  uint32_t instance_id = state->analyser->createInstance();
+  state->analyser->type_extras.insert(
+      struct_type_id, {.instance_id = instance_id, .creator = inst});
 
   // Fields
   RIRType *struct_type = state->ctx->getType(struct_type_id);
@@ -40,7 +42,9 @@ void computeEnumType(UIRComptime *state, UIRValue *inst,
   ComptimeStackFrame *frame = state->currentStack();
 
   // Setup extras
-  state->analyser->type_extras.insert(enum_type_id, {.creator = inst});
+  uint32_t instance_id = state->analyser->createInstance();
+  state->analyser->type_extras.insert(
+      enum_type_id, {.instance_id = instance_id, .creator = inst});
 
   // Represent Type
   RIRType *enum_type = state->analyser->rir_ctx->getType(enum_type_id);
@@ -88,7 +92,9 @@ void computeUnionType(UIRComptime *state, UIRValue *inst,
   ComptimeStackFrame *frame = state->currentStack();
 
   // Setup extras
-  state->analyser->type_extras.insert(union_type_id, {.creator = inst});
+  uint32_t instance_id = state->analyser->createInstance();
+  state->analyser->type_extras.insert(
+      union_type_id, {.instance_id = instance_id, .creator = inst});
 
   // Represent Type
   RIRType *union_type = state->analyser->rir_ctx->getType(union_type_id);

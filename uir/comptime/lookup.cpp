@@ -1,3 +1,4 @@
+#include "common/defer.hpp"
 #include "define.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
@@ -6,6 +7,9 @@
 
 Option<UIRLiteral> executeLookup(UIRComptime *state, ComptimeStackFrame *frame,
                                  UIRLiteral parent_lit, String *member) {
+  uint32_t prev_instance_id = state->analyser->current_instance;
+  defer(state->analyser->current_instance = prev_instance_id);
+
   Option<Slice<UIRValueId>> opt_definitions;
   if (parent_lit.data.kind == UIRRawDataKind::TypeId) {
     RIRType *parent_typeid =
@@ -14,16 +18,19 @@ Option<UIRLiteral> executeLookup(UIRComptime *state, ComptimeStackFrame *frame,
       auto extras = state->analyser->type_extras.get(parent_lit.data._typeid);
       UIRScope *definitions =
           state->ctx->getScope(extras->creator->_struct.definitions);
+      state->analyser->current_instance = extras->instance_id;
       opt_definitions = definitions->list.slice();
     } else if (parent_typeid->kind == RIRTypeKind::Enum) {
       auto extras = state->analyser->type_extras.get(parent_lit.data._typeid);
       UIRScope *definitions =
           state->ctx->getScope(extras->creator->_enum.definitions);
+      state->analyser->current_instance = extras->instance_id;
       opt_definitions = definitions->list.slice();
     } else if (parent_typeid->kind == RIRTypeKind::Union) {
       auto extras = state->analyser->type_extras.get(parent_lit.data._typeid);
       UIRScope *definitions =
           state->ctx->getScope(extras->creator->_union.definitions);
+      state->analyser->current_instance = extras->instance_id;
       opt_definitions = definitions->list.slice();
     }
   } else if (parent_lit.data.kind == UIRRawDataKind::Namespace) {

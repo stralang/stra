@@ -1,6 +1,7 @@
 #include "../literal.hpp"
 #include "../uir.hpp"
 #include "common/debug.hpp"
+#include "common/defer.hpp"
 #include "define.hpp"
 #include "rir/rir.hpp"
 #include "rir/type.hpp"
@@ -66,6 +67,9 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
   bool const_result = false;
   size_t field_index = 0;
 
+  uint32_t prev_instance_id = analyser->current_instance;
+  defer(analyser->current_instance = prev_instance_id);
+
   if (ptr_type->kind == RIRTypeKind::Slice) {
     if (member->compare("ptr")) {
       sub_type = analyser->rir_ctx->types->push({
@@ -105,7 +109,9 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
       };
     }
   } else if (ptr_type->kind == RIRTypeKind::Struct) {
-    UIRValue *struct_inst = analyser->type_extras.get(ptr_type->id)->creator;
+    UIRExtraTypeInfo *type_extras = analyser->type_extras.get(ptr_type->id);
+    UIRValue *struct_inst = type_extras->creator;
+    analyser->current_instance = type_extras->instance_id;
     definitions = analyser->ctx->getScope(struct_inst->_struct.definitions);
 
     for (size_t i = 0; i < struct_inst->_struct.fields.len; i++) {
@@ -118,10 +124,14 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
       }
     }
   } else if (ptr_type->kind == RIRTypeKind::Enum) {
-    UIRValue *enum_inst = analyser->type_extras.get(ptr_type->id)->creator;
+    UIRExtraTypeInfo *type_extras = analyser->type_extras.get(ptr_type->id);
+    UIRValue *enum_inst = type_extras->creator;
+    analyser->current_instance = type_extras->instance_id;
     definitions = analyser->ctx->getScope(enum_inst->_enum.definitions);
   } else if (ptr_type->kind == RIRTypeKind::Union) {
-    UIRValue *union_inst = analyser->type_extras.get(ptr_type->id)->creator;
+    UIRExtraTypeInfo *type_extras = analyser->type_extras.get(ptr_type->id);
+    UIRValue *union_inst = type_extras->creator;
+    analyser->current_instance = type_extras->instance_id;
     definitions = analyser->ctx->getScope(union_inst->_union.definitions);
 
     if (member->compare("tag")) {

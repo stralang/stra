@@ -26,14 +26,23 @@ struct UIRResolved {
 };
 
 struct UIRExtraTypeInfo {
+  uint32_t instance_id;
   UIRValue *creator; // the creator instruction, this is used to find methods
   Slice<UIRLiteral> constants; // Struct defaults, Enum members, etc
 };
 
 struct UIRFunctionInfo {
+  uint32_t instance_id;
   UIRValueId creator;
   RIRValueId rir;
   ArrayList<RIRTypeId> parameter_types;
+};
+
+struct UIRInstance {
+  uint32_t id;
+  uint32_t parent;
+  HashMap<UIRValueId, UIRResolved> resolved_mapping;
+  HashMap<UIRBlockId, RIRBlockId> resolved_block_mapping;
 };
 
 struct UIRAnalyser {
@@ -47,11 +56,11 @@ struct UIRAnalyser {
 
   // State
   HashMap<RIRTypeId, UIRExtraTypeInfo> type_extras;
-  HashMap<UIRValueId, UIRResolved> resolved_mapping;
-  HashMap<UIRBlockId, RIRBlockId> resolved_block_mapping;
   HashMap<UIRValueId, String> mangled_name_cache;
+  ArrayList<UIRInstance> instances;
 
   ArrayList<UIRFunctionInfo> function_stack;
+  uint32_t current_instance;
 
   // Misc
   Environment *environment;
@@ -71,4 +80,6 @@ struct UIRAnalyser {
   RIRBlockId *getRIRBlock(UIRBlockId block);
   void addResolvedInst(UIRValueId inst, UIRResolved resolved);
   void mapRIRBlock(UIRBlockId uir, RIRBlockId rir);
+
+  uint32_t createInstance();
 };
