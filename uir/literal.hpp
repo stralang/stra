@@ -46,7 +46,10 @@ struct UIRRawData {
     UIRPlace ptr;
     Slice<UIRRawData> values;
     RIRTypeId _typeid;
-    UIRValueId function;
+    struct {
+      uint32_t parent_instance;
+      UIRValueId inst;
+    } function;
     UIRScopeId _namespace;
   };
 };

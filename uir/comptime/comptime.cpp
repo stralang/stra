@@ -184,7 +184,7 @@ void execute(UIRComptime *state, UIRValue *inst) {
       UIRLiteral fn = state->getValue(frame, inst->call.callee);
       ctexpect(fn.data.kind == UIRRawDataKind::Function, inst->source_location,
                "Callee must be a function");
-      function = state->ctx->getInst(fn.data.function);
+      function = state->ctx->getInst(fn.data.function.inst);
     }
 
     // Inject Arguments
@@ -499,7 +499,8 @@ UIRLiteral UIRComptime::getValue(ComptimeStackFrame *frame, UIRValueId from) {
   // Get Instruction
   UIRValue *from_inst = this->ctx->getInst(from);
   if (from_inst->kind == UIRValueKind::Function) {
-    return {.data = {.kind = UIRRawDataKind::Function, .function = from}};
+    return {.data = {.kind = UIRRawDataKind::Function,
+                     .function = {this->analyser->current_instance, from}}};
   } else if (from_inst->kind == UIRValueKind::Namespace) {
     return {.data = {.kind = UIRRawDataKind::Namespace,
                      ._namespace = from_inst->_namespace.definitions}};

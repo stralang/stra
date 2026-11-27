@@ -1,5 +1,5 @@
+#include "common/defer.hpp"
 #include "define.hpp"
-#include "rir/constant.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/literal.hpp"
 #include "uir/uir.hpp"
@@ -34,16 +34,21 @@ void analyseCall(UIRAnalyser *analyser, UIRValue *inst) {
   if (callee_resolved->kind == UIRResolvedKind::Literal) {
     // Handle function literal
     callee_inst =
-        analyser->ctx->getInst(callee_resolved->literal.data.function);
+        analyser->ctx->getInst(callee_resolved->literal.data.function.inst);
     if (callee_inst->kind == UIRValueKind::Function &&
         callee_inst->function.comptime) {
       analyseComptimeCall(analyser, inst, callee_inst);
       return;
     }
 
+    uint32_t prev_instance = analyser->current_instance;
+    defer(analyser->current_instance = prev_instance);
+    analyser->current_instance =
+        callee_resolved->literal.data.function.parent_instance;
+
     analyse(analyser, callee_inst);
     callee_resolved =
-        analyser->getResolvedInst(callee_resolved->literal.data.function);
+        analyser->getResolvedInst(callee_resolved->literal.data.function.inst);
   }
 
   assert(callee_resolved->kind == UIRResolvedKind::Inst);
