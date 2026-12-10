@@ -4,6 +4,8 @@
 #include "../uir.hpp"
 #include "allocator.hpp"
 #include "containers.hpp"
+#include "optional.hpp"
+#include "rir/type.hpp"
 
 struct UIRAnalyser; // Forward Declaration
 struct UIRComptime; // Forward Declaration
@@ -12,8 +14,10 @@ struct ComptimeStackFrame {
   HashMap<UIRValueId, size_t> lookup;
   ArrayList<UIRLiteral *> values;
   DynamicArena arena;
-  size_t arg_count = 0;
   Option<ComptimeStackFrame *> parent;
+
+  Option<RIRTypeId> ret_type;
+  size_t arg_count = 0;
 
   UIRLiteral *inject(UIRLiteral lit) {
     UIRLiteral *ptr = (UIRLiteral *)this->arena.alloc(sizeof(UIRLiteral));

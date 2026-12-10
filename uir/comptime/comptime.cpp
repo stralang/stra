@@ -145,7 +145,7 @@ void execute(UIRComptime *state, UIRValue *inst) {
     return;
   }
   case UIRValueKind::Arg: {
-    UIRLiteral ty_lit = state->getValue(frame, inst->load.ptr);
+    UIRLiteral ty_lit = state->getValue(frame, inst->arg.type);
     // TODO: Confirm `ty_lit` is of `UIRLiteralKind::TypeId`
     // TODO: Compare types
 
@@ -165,7 +165,10 @@ void execute(UIRComptime *state, UIRValue *inst) {
     return;
   }
   case UIRValueKind::RetType: {
-    // TODO: Enforce return type for `ret` instructions
+    UIRLiteral ty_lit = state->getValue(frame, inst->ret_type.return_type);
+    frame->ret_type = ty_lit.data._typeid;
+
+    // TODO: Early return if this call's result is already cached
     return;
   }
   case UIRValueKind::BinOp: {
@@ -238,6 +241,10 @@ void execute(UIRComptime *state, UIRValue *inst) {
       result.lit_type =
           state->analyser->rir_ctx->types->push({.kind = RIRTypeKind::Void});
       result.data.kind = UIRRawDataKind::Void;
+    }
+
+    if (frame->ret_type.isSome()) {
+      // TODO: Compare result type to `frame->ret_type`
     }
 
     *(frame->add(inst->id)) = result;
