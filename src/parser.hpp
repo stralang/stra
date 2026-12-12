@@ -2,6 +2,7 @@
 
 #include "ast.hpp"
 #include "containers.hpp"
+#include "logger.hpp"
 #include "tokenizer.hpp"
 #include <cstddef>
 
@@ -14,7 +15,7 @@ struct ASTParser {
   Token cur_token;
 
   size_t error_count = 0;
-  void (*error_func)(SrcLoc srcloc, String msg);
+  Logger *logger;
 
   Allocator *allocator;
 

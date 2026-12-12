@@ -4,6 +4,7 @@
 #include "common/defer.hpp"
 #include "containers.hpp"
 #include "helper.hpp"
+#include "logger.hpp"
 #include "parser.hpp"
 #include "print.hpp"
 #include "rir/debug.hpp"
@@ -16,12 +17,14 @@
 #include "uir/environment.hpp"
 #include "uir/uir.hpp"
 #include "uirgen/uirgen.hpp"
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
+#include <sstream>
 #include <string>
 
 // disable leak detection
@@ -201,12 +204,89 @@ struct SourceFiles {
   size_t len() { return this->list.length; }
 };
 
-void error_handler(SrcLoc srcloc, String msg) {
-  std::cerr << "\e[0;31mERROR: \e[0m" << srcloc << " " << msg << "\n";
-}
+void log_function(Logger *self, String message, SrcLoc source_location,
+                  LogLevel level) {
+  std::cout << source_location.file << ":" << source_location.line << ":"
+            << source_location.column << ": ";
 
-void warning_handler(SrcLoc srcloc, String msg) {
-  std::cerr << "\e[0;33mWARNING: \e[0m" << srcloc << " " << msg << "\n";
+  std::string color = "";
+  switch (level) {
+  case LogLevel::Info: {
+    std::cout << "\e[0;34mnote: \e[0m";
+    color = "\e[0;34m";
+    break;
+  }
+  case LogLevel::Warn: {
+    std::cout << "\e[0;33mwarning: \e[0m";
+    color = "\e[0;33m";
+    break;
+  }
+  case LogLevel::Error: {
+    std::cerr << "\e[0;31merror: \e[0m";
+    color = "\e[0;31m";
+    break;
+  }
+  }
+
+  std::cout << message << "\n";
+
+  // Print source line
+  SourceFiles *files = (SourceFiles *)self->data;
+  SourceFile *file =
+      files->getPtrUnchecked(*files->getIndex(source_location.file_hashcode));
+  String *source_file = &file->parser.tokenizer.source;
+
+  // Find Line start
+  size_t start = source_location.index;
+  while (start > 0) {
+    if (source_file->ptr[start] == '\n') {
+      start++;
+      while (source_file->ptr[start] == ' ') {
+        start++;
+      }
+      break;
+    }
+    start--;
+  }
+
+  // Acquire source pointer
+  std::string source = "";
+  std::string arrow = "";
+  arrow.append(color);
+
+  size_t i = start;
+  bool is_colored = false;
+  while (i < source_file->len - 1) {
+    char c = (char)source_file->ptr[i];
+    if (c == '\n') {
+      i--;
+      break;
+    }
+
+    i++;
+    if (i > source_location.index) {
+      if (!is_colored) {
+        source.append(color);
+      }
+
+      arrow.push_back('^');
+      is_colored = true;
+    } else {
+      if (is_colored) {
+        source.append("\e[0m");
+      }
+
+      arrow.push_back(' ');
+      is_colored = false;
+    }
+
+    source.push_back(c);
+  }
+
+  std::string line_n = std::to_string(source_location.line);
+  std::cout << " " << line_n << " | " << source << "\e[0m\n ";
+  std::cout << " " << std::string(line_n.length() - 1, ' ') << " | " << arrow
+            << "\e[0m\n";
 }
 
 int main(int argc, const char **argv) {
@@ -360,6 +440,8 @@ int main(int argc, const char **argv) {
   // Compile
   SourceFiles files;
   HashMap<uint64_t, uint32_t> path_to_file;
+  Logger logger = {
+      .allocator = &global_allocator, .func = log_function, .data = &files};
 
   files.init(&global_allocator);
   path_to_file.init(&global_allocator, 64);
@@ -419,7 +501,7 @@ int main(int argc, const char **argv) {
     // Parse
     file->parser = ASTParser{
         .tokenizer = tokenizer,
-        .error_func = &error_handler,
+        .logger = &logger,
         .allocator = &global_allocator,
     };
     file->parser.parse();
@@ -535,8 +617,7 @@ int main(int argc, const char **argv) {
         .allocator = &global_allocator,
         .import_path_to_module = &path_to_file,
         .ctx = &ctx,
-        .error_func = &error_handler,
-        .warning_func = &warning_handler,
+        .logger = &logger,
     };
     gen.generate(file->uir);
     gen.deinit();
@@ -571,8 +652,7 @@ int main(int argc, const char **argv) {
   UIRAnalyser analyser = {
       .ctx = &ctx,
       .environment = &environment,
-      .error_func = &error_handler,
-      .warning_func = &warning_handler,
+      .logger = &logger,
   };
   analyser.init(&global_allocator);
   defer(analyser.deinit());

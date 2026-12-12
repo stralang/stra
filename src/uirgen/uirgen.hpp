@@ -3,6 +3,7 @@
 #include "../ast.hpp"
 #include "../symbol.hpp"
 #include "allocator.hpp"
+#include "logger.hpp"
 #include "uir/builder.hpp"
 #include "uir/uir.hpp"
 
@@ -35,8 +36,7 @@ struct UIRGen {
   // Errors
   size_t error_count = 0;
   size_t warning_count = 0;
-  void (*error_func)(SrcLoc srcloc, String msg);
-  void (*warning_func)(SrcLoc srcloc, String msg);
+  Logger *logger;
 
   void generate(UIRModule *module);
   void deinit();

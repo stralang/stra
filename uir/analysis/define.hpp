@@ -12,7 +12,7 @@
     os << msg;                                                                 \
     std::string cpp_str = os.str();                                            \
     String m = {(uint8_t *)cpp_str.data(), cpp_str.size()};                    \
-    analyser->error_func(srcloc, m);                                           \
+    analyser->logger->error(m, srcloc);                                        \
     analyser->error_count += 1;                                                \
   }
 

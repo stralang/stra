@@ -35,6 +35,6 @@ UIRValue *genBuiltin(UIRGen *uirgen, String name);
     os << msg;                                                                 \
     std::string cpp_str = os.str();                                            \
     String m = {(uint8_t *)cpp_str.data(), cpp_str.size()};                    \
-    uirgen->error_func(srcloc, m);                                             \
+    uirgen->logger->error(m, srcloc);                                          \
     uirgen->error_count += 1;                                                  \
   }
