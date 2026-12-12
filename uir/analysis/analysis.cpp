@@ -68,7 +68,7 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
   UIRResolved *_previous_analysis = analyser->getResolvedInst(inst->id);
   if (_previous_analysis != nullptr) {
     expect(_previous_analysis->kind != UIRResolvedKind::Pending,
-           inst->source_location, "Cyclic dependency detected");
+           inst->source_location, { _out << "Cyclic dependency detected"; });
     return; // Already Analysed
   }
 
@@ -82,7 +82,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     UIRValue *type_inst = analyser->ctx->getInst(inst->local_variable.type);
     UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
     expect(type_literal.data.kind == UIRRawDataKind::TypeId,
-           type_inst->source_location, "Field type must be a typeid");
+           type_inst->source_location,
+           { _out << "Field type must be a typeid"; });
 
     RIRTypeId type = analyser->rir_ctx->types->push({
         .kind = RIRTypeKind::Pointer,
@@ -110,7 +111,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
       RIRType *var_type = analyser->rir_ctx->getType(type_literal.data._typeid);
       RIRValue *initial_inst = analyser->rir_ctx->getInst(initial_id);
       expect(var_type->compare(analyser->rir_ctx->types, initial_inst->result),
-             inst->source_location, "Cannot assign non-matching types");
+             inst->source_location,
+             { _out << "Cannot assign non-matching types"; });
 
       // Build store instruction
       analyser->builder.buildStore(out_id, initial_id);
@@ -139,7 +141,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     RIRType *resolved_ptr_type =
         analyser->rir_ctx->getType(resolved_ptr_inst->result);
     expect(resolved_ptr_type->kind == RIRTypeKind::Pointer,
-           ptr_inst->source_location, "!UIR! Can only load from pointer");
+           ptr_inst->source_location,
+           { _out << "!UIR! Can only load from pointer"; });
 
     // Create Instruction
     RIRValueId out_id = analyser->builder.buildLoad(
@@ -169,13 +172,13 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
           analyser->rir_ctx->getInst(ptr_resolved->literal.data.ptr.inst);
     } else {
       expect(false, ptr_inst->source_location,
-             "Cannot store to comptime pointer");
+             { _out << "Cannot store to comptime pointer"; });
     }
 
     RIRType *resolved_ptr_type =
         analyser->rir_ctx->getType(resolved_ptr_inst->result);
     expect(!resolved_ptr_type->pointer.const_pointee, inst->source_location,
-           "Cannot assign to constant");
+           { _out << "Cannot assign to constant"; });
 
     // Get value
     UIRResolved *resolved_value = analyser->getResolvedInst(inst->store.value);
@@ -192,7 +195,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
         analyser->rir_ctx->getType(resolved_ptr_type->pointer.child);
     expect(ptr_child_type->compare(analyser->rir_ctx->types,
                                    resolved_value_inst->result),
-           inst->source_location, "Cannot assign non-matching types");
+           inst->source_location,
+           { _out << "Cannot assign non-matching types"; });
 
     // Create Instruction
     RIRValueId out_id = analyser->builder.buildStore(resolved_ptr_inst->id,
@@ -205,7 +209,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
     UIRLiteral arg_literal = analyser->comptime_state.execute(type_inst);
     expect(arg_literal.data.kind == UIRRawDataKind::TypeId,
-           type_inst->source_location, "Argument type must be a type");
+           type_inst->source_location,
+           { _out << "Argument type must be a type"; });
 
     // Add to function
     analyser->function_stack.back()->parameter_types.push(
@@ -222,7 +227,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
     UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
     expect(type_literal.data.kind == UIRRawDataKind::TypeId,
-           type_inst->source_location, "Return type must be a type");
+           type_inst->source_location,
+           { _out << "Return type must be a type"; });
 
     // Finialize function type
     UIRFunctionInfo *fn_info = analyser->function_stack.back();
@@ -266,7 +272,7 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     RIRType *resolved_ptr_child_type =
         analyser->rir_ctx->getType(resolved_ptr_type->pointer.child);
     expect(resolved_ptr_child_type->kind == RIRTypeKind::Slice,
-           inst->source_location, "Cannot index into non-slice");
+           inst->source_location, { _out << "Cannot index into non-slice"; });
 
     // Analyse Index
     UIRValue *index_inst = analyser->ctx->getInst(inst->index.index);
@@ -286,7 +292,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
         analyser->rir_ctx->getType(resolved_index_inst->result);
     expect(index_type->kind == RIRTypeKind::Integer &&
                !index_type->integer.is_signed && index_type->integer.bits == -1,
-           index_inst->source_location, "Index must be of type `usize`");
+           index_inst->source_location,
+           { _out << "Index must be of type `usize`"; });
 
     // Create Instruction
     RIRTypeId result = analyser->rir_ctx->types->push({
@@ -321,7 +328,8 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
         analyser->rir_ctx->getType(resolved_ptr_type->pointer.child);
     expect(resolved_ptr_child_type->kind == RIRTypeKind::Slice ||
                resolved_ptr_child_type->kind == RIRTypeKind::Pointer,
-           ptr_inst->source_location, "Cannot range into non-slice/pointer");
+           ptr_inst->source_location,
+           { _out << "Cannot range into non-slice/pointer"; });
 
     // Check Index and Length
     RIRTypeId usize_ty = analyser->rir_ctx->types->push({
@@ -348,12 +356,13 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     expect(resolved_start_type->kind == RIRTypeKind::Integer &&
                !resolved_start_type->integer.is_signed &&
                resolved_start_type->integer.bits == -1,
-           start_inst->source_location, "Range start must be `usize`");
+           start_inst->source_location,
+           { _out << "Range start must be `usize`"; });
 
     RIRType *end_type = analyser->rir_ctx->getType(resolved_end_inst->result);
     expect(end_type->kind == RIRTypeKind::Integer &&
                !end_type->integer.is_signed && end_type->integer.bits == -1,
-           end_inst->source_location, "Range end must be `usize`");
+           end_inst->source_location, { _out << "Range end must be `usize`"; });
 
     // Create Instruction
     RIRTypeId elem_type;
@@ -391,7 +400,7 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
   case UIRValueKind::Return: {
     UIRValue *parent_inst = analyser->ctx->getInst(inst->parent.get());
     expect(parent_inst->kind == UIRValueKind::Function, inst->source_location,
-           "A runtime return must be a child of a function");
+           { _out << "A runtime return must be a child of a function"; });
 
     UIRResolved *function_resolved = analyser->getResolvedInst(parent_inst->id);
     checkResolved(function_resolved);
@@ -405,7 +414,7 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     Option<RIRValueId> ret_value = {};
     if (inst->ret.value.isNone()) {
       expect(expected_type->kind != RIRTypeKind::Void, inst->source_location,
-             "Function expects return value");
+             { _out << "Function expects return value"; });
     } else {
       UIRValue *uir_value_inst = analyser->ctx->getInst(inst->ret.value.get());
       analyse(analyser, uir_value_inst);
@@ -423,10 +432,15 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
           autoCast(analyser, resolved_value_inst, expected_type->id);
       expect(expected_type->compare(analyser->rir_ctx->types,
                                     resolved_value_inst->result),
-             uir_value_inst->source_location,
-             "Unexpected return type. Got `" << resolved_value_inst->result
-                                             << "` Expected `"
-                                             << expected_type->id << "`");
+             uir_value_inst->source_location, {
+               RIRType *result_type =
+                   analyser->ctx->getType(resolved_value_inst->result);
+               _out << "Unexpected return type. Got `";
+               printType(_out, analyser->ctx->types, result_type);
+               _out << "` Expected `";
+               printType(_out, analyser->ctx->types, expected_type);
+               _out << "`";
+             });
 
       ret_value.setSome(resolved_value_inst->id);
     }
@@ -457,7 +471,7 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     RIRType *condition_type =
         analyser->rir_ctx->getType(resolved_condition->result);
     expect(condition_type->kind == RIRTypeKind::Bool, inst->source_location,
-           "Conditional must be Bool");
+           { _out << "Conditional must be Bool"; });
 
     // Get Blocks
     RIRBlockId *then =
@@ -485,7 +499,7 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     expect(expected_type->kind == RIRTypeKind::Integer ||
                expected_type->kind == RIRTypeKind::Enum,
            condition_inst->source_location,
-           "Condtional must be Integer or Enum");
+           { _out << "Condtional must be Integer or Enum"; });
 
     RIRBlockId *default_dest = analyser->getRIRBlock(
         inst->_switch.default_block); // FIXME: Confirm exists
@@ -506,10 +520,15 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
       if (onval_literal.lit_type.isSome()) {
         expect(expected_type->compare(analyser->rir_ctx->types,
                                       onval_literal.lit_type.get()),
-               on_val->source_location,
-               "Switch On_Val type `" << onval_literal.lit_type.get()
-                                      << "` doesn't match condition type `"
-                                      << expected_type->id << "`");
+               on_val->source_location, {
+                 RIRType *lit_type =
+                     analyser->ctx->getType(onval_literal.lit_type.get());
+                 _out << "Switch On_Val type `";
+                 printType(_out, analyser->ctx->types, lit_type);
+                 _out << "` doesn't match condition type `";
+                 printType(_out, analyser->ctx->types, expected_type);
+                 _out << "`";
+               });
       }
 
       RIRValueId constant_id = analyser->builder.buildConstant(

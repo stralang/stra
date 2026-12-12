@@ -48,7 +48,7 @@ Option<UIRLiteral> getBuiltinGlobalValue(UIRAnalyser *analyser,
                 ._int = (int64_t)analyser->environment->endianness};
   } else {
     error(inst->source_location,
-          "Builtin variable `" << name << "` doesn't exist\n");
+          { _out << "Builtin variable `" << name << "` doesn't exist\n"; });
     return {};
   }
 

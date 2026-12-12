@@ -1,6 +1,7 @@
 #include "../uir.hpp"
 #include "define.hpp"
 #include "rir/constant.hpp"
+#include "rir/debug.hpp"
 #include "rir/rir.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
@@ -96,13 +97,15 @@ void analyseGlobal(UIRAnalyser *analyser, UIRValue *inst) {
     typeId.setSome(type_literal.data._typeid);
 
     expect(type_literal.data.kind == UIRRawDataKind::TypeId,
-           type_inst->source_location, "Field type must be a typeid");
+           type_inst->source_location,
+           { _out << "Field type must be a typeid"; });
   }
 
   // Analyse Constant
   if (inst->global_variable.constant.isSome()) {
     expect(inst->global_variable.attributes.builtin.isAbsent(),
-           inst->source_location, "Builtin global variable must be undefined");
+           inst->source_location,
+           { _out << "Builtin global variable must be undefined"; });
 
     // Get Initial
     UIRValue *const_inst =
@@ -142,10 +145,11 @@ void analyseGlobal(UIRAnalyser *analyser, UIRValue *inst) {
         expect(
             compareRawDataToType(analyser, const_literal.data.kind, type->id),
             const_inst->source_location,
-            "Raw data kind doesn't match type kind");
+            { _out << "Raw data kind doesn't match type kind"; });
       } else {
-        expect(false, inst->source_location,
-               "Global variable couldn't infer type from constant");
+        expect(false, inst->source_location, {
+          _out << "Global variable couldn't infer type from constant";
+        });
       }
 
       if (typeId.isNone()) {
@@ -155,10 +159,13 @@ void analyseGlobal(UIRAnalyser *analyser, UIRValue *inst) {
         // TODO: Compile-time Cast
         // autoCast(analyser, const_inst, inst->result_type->child);
         expect(expected_type->compare(analyser->rir_ctx->types, type->id),
-               const_inst->source_location,
-               "Field initial doesn't match type. Field Type: `"
-                   << expected_type->id << "` Initial Type: `" << type->id
-                   << "`\n");
+               const_inst->source_location, {
+                 _out << "Field initial doesn't match type. Field Type: `";
+                 printType(_out, analyser->ctx->types, expected_type);
+                 _out << "` Initial Type: `";
+                 printType(_out, analyser->ctx->types, type);
+                 _out << "`\n";
+               });
       }
 
       // Create Instruction

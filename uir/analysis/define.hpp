@@ -6,20 +6,20 @@
 #include "uir/literal.hpp"
 #include <sstream>
 
-#define error(srcloc, msg)                                                     \
+#define error(srcloc, block)                                                   \
   {                                                                            \
-    std::ostringstream os;                                                     \
-    os << msg;                                                                 \
-    std::string cpp_str = os.str();                                            \
+    std::ostringstream _out;                                                   \
+    block;                                                                     \
+    std::string cpp_str = _out.str();                                          \
     String m = {(uint8_t *)cpp_str.data(), cpp_str.size()};                    \
     analyser->logger->error(m, srcloc);                                        \
     analyser->error_count += 1;                                                \
   }
 
 // Sends an error then poisons the resolved data and return
-#define expect(ok, srcloc, msg)                                                \
+#define expect(ok, srcloc, block)                                              \
   if (!(ok)) {                                                                 \
-    error(srcloc, msg);                                                        \
+    error(srcloc, block);                                                      \
     analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});    \
     return;                                                                    \
   }
@@ -34,7 +34,7 @@
 #define checkResolved(__resolved)                                              \
   expectSilent(__resolved->kind != UIRResolvedKind::Poison);                   \
   expect(__resolved->kind != UIRResolvedKind::Pending, inst->source_location,  \
-         "Cyclic dependency detected");
+         { _out << "Cyclic dependency detected"; });
 
 void analyseBlock(UIRAnalyser *analyser, UIRBlock *block);
 void analyseScope(UIRAnalyser *analyser, UIRScope *scope);

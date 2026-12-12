@@ -20,7 +20,7 @@ void analyseCast(UIRAnalyser *analyser, UIRValue *inst) {
   checkResolved(rhs_resolved);
   expect(rhs_resolved->kind == UIRResolvedKind::Literal &&
              rhs_resolved->literal.data.kind == UIRRawDataKind::TypeId,
-         inst->source_location, "Cannot cast to non-type");
+         inst->source_location, { _out << "Cannot cast to non-type"; });
 
   // Execute comptime
   if (lhs_resolved->kind == UIRResolvedKind::Literal) {
@@ -40,7 +40,7 @@ void analyseCast(UIRAnalyser *analyser, UIRValue *inst) {
 
   // Casting
   expect(lhs_type->kind != RIRTypeKind::TypeId, lhs_inst->source_location,
-         "LHS must not be a type");
+         { _out << "LHS must not be a type"; });
 
   // `As` cast restrictions
   if (inst->binop.opcode == UIROpcode::Bitcast) {
@@ -75,8 +75,9 @@ void analyseCast(UIRAnalyser *analyser, UIRValue *inst) {
                dst_type->slice.length == -1 &&
                dst_type->slice.child == src_type->slice.child) {
       expect(!src_type->pointer.const_pointee || dst_type->slice.const_element,
-             inst->source_location,
-             "Cannot cast const pointer to non-cost pointer-slice");
+             inst->source_location, {
+               _out << "Cannot cast const pointer to non-cost pointer-slice";
+             });
       allowed = true; // Pointer to Pointer-Slice
     } else if (dst_type->kind == RIRTypeKind::Slice &&
                dst_type->slice.length == 0) {
@@ -84,13 +85,15 @@ void analyseCast(UIRAnalyser *analyser, UIRValue *inst) {
       if (ptr_child->kind == RIRTypeKind::Slice &&
           ptr_child->slice.length > 0) {
         RIRType *slice_elem = analyser->ctx->getType(ptr_child->slice.child);
-        expect(slice_elem->compare(analyser->rir_ctx->types,
-                                   dst_type->slice.child),
-               inst->source_location,
-               "Cannot cast array to slice with different element type");
+        expect(
+            slice_elem->compare(analyser->rir_ctx->types,
+                                dst_type->slice.child),
+            inst->source_location, {
+              _out << "Cannot cast array to slice with different element type";
+            });
         expect(!ptr_child->slice.const_element || dst_type->slice.const_element,
                inst->source_location,
-               "Cannot cast const slice to non-cost slice");
+               { _out << "Cannot cast const slice to non-cost slice"; });
 
         RIRTypeId usize_type = analyser->ctx->types->push(
             {.kind = RIRTypeKind::Integer, .integer = {false, -1}});
@@ -131,8 +134,13 @@ void analyseCast(UIRAnalyser *analyser, UIRValue *inst) {
     allowed = dst_type->kind == RIRTypeKind::Integer;
   }
 
-  expect(allowed, inst->source_location,
-         "Cannot `as` cast `" << src_type << "` to `" << dst_type << "`");
+  expect(allowed, inst->source_location, {
+    _out << "Cannot `as` cast `";
+    printType(_out, analyser->ctx->types, src_type);
+    _out << "` to `";
+    printType(_out, analyser->ctx->types, dst_type);
+    _out << "`";
+  });
 
   RIRValueId out_id = analyser->builder.buildCast(
       lhs->id, rhs_resolved->literal.data._typeid, false);
@@ -184,7 +192,8 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
     // Make literal typed
     expect(compareRawDataToType(analyser, lhs_resolved->literal.data.kind,
                                 rhs->result),
-           lhs_inst->source_location, "LHS literal must match RHS type");
+           lhs_inst->source_location,
+           { _out << "LHS literal must match RHS type"; });
 
     // Get pointer from slice
     if (rhs_type != nullptr &&
@@ -210,7 +219,8 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
     // Make literal typed
     expect(compareRawDataToType(analyser, rhs_resolved->literal.data.kind,
                                 lhs->result),
-           lhs_inst->source_location, "RHS literal must match LHS type");
+           lhs_inst->source_location,
+           { _out << "RHS literal must match LHS type"; });
 
     // Get pointer from slice
     if (lhs_type != nullptr &&
@@ -248,12 +258,16 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
     if (lhs_primitive->kind != RIRTypeKind::Integer &&
         lhs_primitive->kind != RIRTypeKind::Float &&
         lhs_primitive->kind != RIRTypeKind::Pointer) {
-      expect(false, lhs_inst->source_location,
-             "LHS must be of Integer, Float, Pointer, or SIMD.");
+      expect(false, lhs_inst->source_location, {
+        _out << "LHS must be of Integer, Float, Pointer, or SIMD. Got `";
+        printType(_out, analyser->ctx->types, lhs_primitive);
+        _out << "`";
+      });
     }
 
     expect(lhs_primitive->compare(analyser->rir_ctx->types, rhs_primitive->id),
-           rhs_inst->source_location, "LHS cannot operate with RHS");
+           rhs_inst->source_location,
+           { _out << "LHS cannot operate with RHS"; });
 
     out_id = analyser->builder.buildBinOp((RIROpcode)inst->binop.opcode,
                                           lhs->id, rhs->id, lhs->result);
@@ -263,12 +277,19 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
   case UIROpcode::And: {
     expect(lhs_primitive->kind == RIRTypeKind::Integer ||
                lhs_primitive->kind == RIRTypeKind::Bool,
-           lhs_inst->source_location,
-           "LHS must be a Bool or Integer. Got `" << lhs_primitive << "`");
+           lhs_inst->source_location, {
+             _out << "LHS must be a Bool or Integer. Got `";
+             printType(_out, analyser->ctx->types, lhs_primitive);
+             _out << "`";
+           });
     expect(lhs_primitive->compare(analyser->rir_ctx->types, rhs_primitive->id),
-           rhs_inst->source_location,
-           "LHS `" << lhs_primitive << "` cannot operate with RHS `"
-                   << rhs_primitive << "`");
+           rhs_inst->source_location, {
+             _out << "LHS `";
+             printType(_out, analyser->ctx->types, lhs_primitive);
+             _out << "` cannot operate with RHS `";
+             printType(_out, analyser->ctx->types, rhs_primitive);
+             _out << "`";
+           });
 
     out_id = analyser->builder.buildBinOp((RIROpcode)inst->binop.opcode,
                                           lhs->id, rhs->id, lhs->result);
@@ -278,12 +299,19 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
   case UIROpcode::LeftShift:
   case UIROpcode::RightShift: {
     expect(lhs_primitive->kind == RIRTypeKind::Integer,
-           lhs_inst->source_location,
-           "LHS must be an Integer. Got `" << lhs_primitive << "`");
+           lhs_inst->source_location, {
+             _out << "LHS must be an Integer. Got `";
+             printType(_out, analyser->ctx->types, lhs_primitive);
+             _out << "`";
+           });
     expect(lhs_primitive->compare(analyser->rir_ctx->types, rhs_primitive->id),
-           rhs_inst->source_location,
-           "LHS `" << lhs_primitive << "` cannot operate with RHS `"
-                   << rhs_primitive << "`");
+           rhs_inst->source_location, {
+             _out << "LHS `";
+             printType(_out, analyser->ctx->types, lhs_primitive);
+             _out << "` cannot operate with RHS `";
+             printType(_out, analyser->ctx->types, rhs_primitive);
+             _out << "`";
+           });
 
     out_id = analyser->builder.buildBinOp((RIROpcode)inst->binop.opcode,
                                           lhs->id, rhs->id, lhs->result);
@@ -292,9 +320,13 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
   case UIROpcode::EqualTo:
   case UIROpcode::NotEqualTo: {
     expect(lhs_primitive->compare(analyser->rir_ctx->types, rhs_primitive->id),
-           rhs_inst->source_location,
-           "LHS `" << lhs_primitive << "` cannot operate with RHS `"
-                   << rhs_primitive << "`");
+           rhs_inst->source_location, {
+             _out << "LHS `";
+             printType(_out, analyser->ctx->types, lhs_primitive);
+             _out << "` cannot operate with RHS `";
+             printType(_out, analyser->ctx->types, rhs_primitive);
+             _out << "`";
+           });
 
     RIRTypeId result =
         analyser->rir_ctx->types->push({.kind = RIRTypeKind::Bool});
@@ -308,15 +340,21 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
   case UIROpcode::GreaterThenOrEqualTo: {
     if (lhs_primitive->kind != RIRTypeKind::Integer &&
         lhs_primitive->kind != RIRTypeKind::Float) {
-      expect(false, lhs_inst->source_location,
-             "LHS must be of Integer, Float, or SIMD. Got `" << lhs_primitive
-                                                             << "`");
+      expect(false, lhs_inst->source_location, {
+        _out << "LHS must be of Integer, Float, or SIMD. Got `";
+        printType(_out, analyser->ctx->types, lhs_primitive);
+        _out << "`";
+      });
     }
 
     expect(lhs_primitive->compare(analyser->rir_ctx->types, rhs_primitive->id),
-           rhs_inst->source_location,
-           "LHS `" << lhs_primitive << "` cannot operate with RHS `"
-                   << rhs_primitive << "`");
+           rhs_inst->source_location, {
+             _out << "LHS `";
+             printType(_out, analyser->ctx->types, lhs_primitive);
+             _out << "` cannot operate with RHS `";
+             printType(_out, analyser->ctx->types, rhs_primitive);
+             _out << "`";
+           });
 
     RIRTypeId result =
         analyser->rir_ctx->types->push({.kind = RIRTypeKind::Bool});
@@ -364,9 +402,11 @@ void analyseUnary(UIRAnalyser *analyser, UIRValue *inst) {
   case UIROpcode::Minus: {
     if (child_primitive->kind != RIRTypeKind::Integer &&
         child_primitive->kind != RIRTypeKind::Float) {
-      expect(false, value_inst->source_location,
-             "Child must be of Integer, Float, or SIMD. Got `"
-                 << child_primitive << "`");
+      expect(false, value_inst->source_location, {
+        _out << "Child must be of Integer, Float, or SIMD. Got `";
+        printType(_out, analyser->ctx->types, child_primitive);
+        _out << "`";
+      });
     }
 
     RIRTypeId result = child->result;
@@ -383,16 +423,22 @@ void analyseUnary(UIRAnalyser *analyser, UIRValue *inst) {
   }
   case UIROpcode::LogicalNot: {
     expect(child_primitive->kind == RIRTypeKind::Bool,
-           value_inst->source_location,
-           "Child must be Bool. Got `" << child_primitive << "`");
+           value_inst->source_location, {
+             _out << "Child must be Bool. Got `";
+             printType(_out, analyser->ctx->types, child_primitive);
+             _out << "`";
+           });
     out_id = analyser->builder.buildUnaryOp((RIROpcode)inst->binop.opcode,
                                             child->id, child->result);
     break;
   }
   case UIROpcode::BitwiseNot: {
     expect(child_primitive->kind == RIRTypeKind::Integer,
-           value_inst->source_location,
-           "Child must be Integer. Got `" << child_primitive << "`");
+           value_inst->source_location, {
+             _out << "Child must be Integer. Got `";
+             printType(_out, analyser->ctx->types, child_primitive);
+             _out << "`";
+           });
 
     out_id = analyser->builder.buildUnaryOp((RIROpcode)inst->binop.opcode,
                                             child->id, child->result);

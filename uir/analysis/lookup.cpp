@@ -127,7 +127,8 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
     if (member->compare("tag")) {
       if (analyser->ctx->getType(ptr_type->_union.repr)->kind ==
           RIRTypeKind::Void) {
-        error(inst->source_location, "Cannot get tag of tag-less union");
+        error(inst->source_location,
+              { _out << "Cannot get tag of tag-less union"; });
         Option<UIRResolved> out = UIRResolved{};
         out.setNone();
         return out;
@@ -154,7 +155,7 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
         if (inst->lookup.precedes_store) {
           if (original_ptr_type->pointer.const_pointee) {
             error(inst->source_location,
-                  "Cannot update tag for constant union");
+                  { _out << "Cannot update tag for constant union"; });
 
             Option<UIRResolved> out = UIRResolved{};
             out.setNone();
@@ -209,8 +210,9 @@ void analyseLookupPtr(UIRAnalyser *analyser, UIRValue *inst) {
   Option<UIRResolved> opt_resolved = analyseLookup(analyser, inst);
   if (opt_resolved.isNone()) {
     // Error
-    expect(false, inst->source_location,
-           "Couldn't find member of name \"" << inst->lookup.member << "\"");
+    expect(false, inst->source_location, {
+      _out << "Couldn't find member of name \"" << inst->lookup.member << "\"";
+    });
     return;
   }
 
@@ -272,8 +274,9 @@ void analyseLookupValue(UIRAnalyser *analyser, UIRValue *inst) {
 
   if (out_lit.isNone()) {
     // Error
-    expect(false, inst->source_location,
-           "Couldn't find member of name \"" << inst->lookup.member << "\"");
+    expect(false, inst->source_location, {
+      _out << "Couldn't find member of name \"" << inst->lookup.member << "\"";
+    });
     return;
   }
 
