@@ -1,13 +1,14 @@
 #include "../analysis/analysis.hpp"
 #include "define.hpp"
+#include "log.hpp"
 #include "uir/comptime/comptime.hpp"
 #include "uir/environment.hpp"
 #include "uir/literal.hpp"
 #include "uir/uir.hpp"
 #include <cmath>
 
-void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
-                        UIRValue *func_inst) {
+ComptimeResult executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
+                                  UIRValue *func_inst) {
   String name = func_inst->name;
   if (func_inst->function.attributes.builtin.isInline()) {
     name = func_inst->function.attributes.builtin.get();
@@ -17,14 +18,20 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
 
   ComptimeStackFrame *frame = state->currentStack();
   if (name.compare("sizeof")) {
-    ctexpect(frame->values.length == 1, call_inst->source_location,
-             "`sizeof` builtin expects 1 argument");
+    if (frame->values.length != 1) {
+      fmtError(call_inst->source_location,
+               { _out << "`sizeof` builtin expects 1 argument"; });
+      return ComptimeResult::Error;
+    }
 
     // Get Arguments
     UIRLiteral *lit = *frame->values.back();
-    ctexpect(lit->data.kind == UIRRawDataKind::TypeId,
-             call_inst->source_location,
-             "`sizeof` builtin expects argument 1 to be `typeid`");
+    if (lit->data.kind != UIRRawDataKind::TypeId) {
+      fmtError(call_inst->source_location, {
+        _out << "`sizeof` builtin expects argument 1 to be `typeid`";
+      });
+      return ComptimeResult::Error;
+    }
 
     // Get Size of Type
     RIRType *ty = state->ctx->getType(lit->data._typeid);
@@ -35,14 +42,20 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
     // Finish
     frame->inject({.data = {.kind = UIRRawDataKind::Int, ._int = size}});
   } else if (name.compare("alignof")) {
-    ctexpect(frame->values.length == 1, call_inst->source_location,
-             "`alignof` builtin expects 1 argument");
+    if (frame->values.length != 1) {
+      fmtError(call_inst->source_location,
+               { _out << "`alignof` builtin expects 1 argument"; });
+      return ComptimeResult::Error;
+    }
 
     // Get Arguments
     UIRLiteral *lit = *frame->values.back();
-    ctexpect(lit->data.kind == UIRRawDataKind::TypeId,
-             call_inst->source_location,
-             "`alignof` builtin expects argument 1 to be `typeid`");
+    if (lit->data.kind != UIRRawDataKind::TypeId) {
+      fmtError(call_inst->source_location, {
+        _out << "`alignof` builtin expects argument 1 to be `typeid`";
+      });
+      return ComptimeResult::Error;
+    }
 
     // Get Alignment of Type
     RIRType *ty = state->ctx->getType(lit->data._typeid);
@@ -53,20 +66,29 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
     // Finish
     frame->inject({.data = {.kind = UIRRawDataKind::Int, ._int = align}});
   } else if (name.compare("linkLibrary")) {
-    ctexpect(frame->values.length == 2, call_inst->source_location,
-             "`linkLibrary` builtin expects 2 arguments");
+    if (frame->values.length != 2) {
+      fmtError(call_inst->source_location,
+               { _out << "`linkLibrary` builtin expects 2 arguments"; });
+      return ComptimeResult::Error;
+    }
 
     // Get Arguments
     UIRLiteral *name_arg =
         *frame->values.getPtrUnchecked(frame->values.length - 2);
     UIRLiteral *scope_arg =
         *frame->values.getPtrUnchecked(frame->values.length - 1);
-    ctexpect(name_arg->data.kind == UIRRawDataKind::Slice,
-             call_inst->source_location,
-             "`linkLibrary` builtin expects argument 1 to be a Slice");
-    ctexpect(scope_arg->data.kind == UIRRawDataKind::Int,
-             call_inst->source_location,
-             "`linkLibrary` builtin expects argument 2 to be an Integer");
+    if (name_arg->data.kind != UIRRawDataKind::Slice) {
+      fmtError(call_inst->source_location, {
+        _out << "`linkLibrary` builtin expects argument 1 to be a Slice";
+      });
+      return ComptimeResult::Error;
+    }
+    if (scope_arg->data.kind != UIRRawDataKind::Int) {
+      fmtError(call_inst->source_location, {
+        _out << "`linkLibrary` builtin expects argument 2 to be an Integer";
+      });
+      return ComptimeResult::Error;
+    }
 
     // Values to String
     String out_name = {
@@ -86,15 +108,21 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
     });
     frame->inject({.data = {.kind = UIRRawDataKind::Void}});
   } else if (name.compare("linkDirectory")) {
-    ctexpect(frame->values.length == 1, call_inst->source_location,
-             "`linkDirectory` builtin expects 1 argument");
+    if (frame->values.length != 1) {
+      fmtError(call_inst->source_location,
+               { _out << "`linkDirectory` builtin expects 1 argument"; });
+      return ComptimeResult::Error;
+    }
 
     // Get Arguments
     UIRLiteral *path_arg =
         *frame->values.getPtrUnchecked(frame->values.length - 1);
-    ctexpect(path_arg->data.kind == UIRRawDataKind::Slice,
-             call_inst->source_location,
-             "`linkDirectory` builtin expects argument 1 to be a Slice");
+    if (path_arg->data.kind != UIRRawDataKind::Slice) {
+      fmtError(call_inst->source_location, {
+        _out << "`linkDirectory` builtin expects argument 1 to be a Slice";
+      });
+      return ComptimeResult::Error;
+    }
 
     // Values to String
     String out_path = {
@@ -111,15 +139,21 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
     state->analyser->environment->link_directories.push(out_path);
     frame->inject({.data = {.kind = UIRRawDataKind::Void}});
   } else if (name.compare("linkerScript")) {
-    ctexpect(frame->values.length == 1, call_inst->source_location,
-             "`linkerScript` builtin expects 1 argument");
+    if (frame->values.length != 1) {
+      fmtError(call_inst->source_location,
+               { _out << "`linkerScript` builtin expects 1 argument"; });
+      return ComptimeResult::Error;
+    }
 
     // Get Arguments
     UIRLiteral *path_arg =
         *frame->values.getPtrUnchecked(frame->values.length - 1);
-    ctexpect(path_arg->data.kind == UIRRawDataKind::Slice,
-             call_inst->source_location,
-             "`linkerScript` builtin expects argument 1 to be a Slice");
+    if (path_arg->data.kind != UIRRawDataKind::Slice) {
+      fmtError(call_inst->source_location, {
+        _out << "`linkerScript` builtin expects argument 1 to be a Slice";
+      });
+      return ComptimeResult::Error;
+    }
 
     // Values to String
     String out_path = {
@@ -136,15 +170,21 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
     state->analyser->environment->linker_scripts.push(out_path);
     frame->inject({.data = {.kind = UIRRawDataKind::Void}});
   } else if (name.compare("linkerFlags")) {
-    ctexpect(frame->values.length == 1, call_inst->source_location,
-             "`linkerFlags` builtin expects 1 argument");
+    if (frame->values.length != 1) {
+      fmtError(call_inst->source_location,
+               { _out << "`linkerFlags` builtin expects 1 argument"; });
+      return ComptimeResult::Error;
+    }
 
     // Get Arguments
     UIRLiteral *flags_arg =
         *frame->values.getPtrUnchecked(frame->values.length - 1);
-    ctexpect(flags_arg->data.kind == UIRRawDataKind::Slice,
-             call_inst->source_location,
-             "`linkerScript` builtin expects argument 1 to be a Slice");
+    if (flags_arg->data.kind != UIRRawDataKind::Slice) {
+      fmtError(call_inst->source_location, {
+        _out << "`linkerScript` builtin expects argument 1 to be a Slice";
+      });
+      return ComptimeResult::Error;
+    }
 
     // Values to String
     String out_flags = {
@@ -161,4 +201,6 @@ void executeBuiltinCall(UIRComptime *state, UIRValue *call_inst,
     state->analyser->environment->linker_flags.push(out_flags);
     frame->inject({.data = {.kind = UIRRawDataKind::Void}});
   }
+
+  return ComptimeResult::Ok;
 }

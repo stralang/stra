@@ -3,6 +3,7 @@
 #include "../literal.hpp"
 #include "../uir.hpp"
 #include "allocator.hpp"
+#include "common/logger.hpp"
 #include "containers.hpp"
 #include "optional.hpp"
 #include "rir/type.hpp"
@@ -51,6 +52,7 @@ struct UIRComptime {
   DynamicArena *arena;
   Allocator *allocator;
   UIRAnalyser *analyser;
+  Logger *logger;
   UIRContext *ctx;
 
   UIRLiteral execute(UIRValue *inst);

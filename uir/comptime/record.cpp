@@ -1,10 +1,11 @@
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/comptime/comptime.hpp"
 
-void computeStructType(UIRComptime *state, UIRValue *inst,
-                       RIRTypeId struct_type_id) {
+ComptimeResult computeStructType(UIRComptime *state, UIRValue *inst,
+                                 RIRTypeId struct_type_id) {
   ComptimeStackFrame *frame = state->currentStack();
 
   // Setup extras
@@ -25,18 +26,24 @@ void computeStructType(UIRComptime *state, UIRValue *inst,
   for (size_t i = 0; i < inst->_struct.fields.len; i++) {
     UIRStruct::Field *field = inst->_struct.fields.ptr + i;
     UIRLiteral type_lit = state->getValue(frame, field->type);
-    ctexpect(type_lit.data.kind == UIRRawDataKind::TypeId,
-             inst->source_location, "Struct field type must be of TypeId");
+    if (type_lit.data.kind != UIRRawDataKind::TypeId) {
+      fmtError(inst->source_location,
+               { _out << "Struct field type must be of TypeId"; });
+      return ComptimeResult::Error;
+    }
+
     struct_type->_struct.fields.ptr[i] = type_lit.data._typeid;
     struct_type->_struct.consts.ptr[i] = field->is_const;
   }
 
   UIRLiteral *lit_out = frame->add(inst->id);
   lit_out->data = {.kind = UIRRawDataKind::TypeId, ._typeid = struct_type_id};
+
+  return ComptimeResult::Ok;
 }
 
-void computeEnumType(UIRComptime *state, UIRValue *inst,
-                     RIRTypeId enum_type_id) {
+ComptimeResult computeEnumType(UIRComptime *state, UIRValue *inst,
+                               RIRTypeId enum_type_id) {
   ComptimeStackFrame *frame = state->currentStack();
 
   // Setup extras
@@ -45,6 +52,12 @@ void computeEnumType(UIRComptime *state, UIRValue *inst,
   // Represent Type
   RIRType *enum_type = state->analyser->rir_ctx->getType(enum_type_id);
   UIRLiteral repr_lit = state->getValue(frame, inst->_enum.repr_type);
+  if (repr_lit.data.kind != UIRRawDataKind::TypeId) {
+    fmtError(inst->source_location,
+             { _out << "Enum representation type must be of TypeId"; });
+    return ComptimeResult::Error;
+  }
+
   enum_type->_enum.repr = repr_lit.data._typeid;
 
   // Members
@@ -65,12 +78,14 @@ void computeEnumType(UIRComptime *state, UIRValue *inst,
       result->data = {.kind = UIRRawDataKind::Int, ._int = next_value};
     }
 
-    if (result->lit_type.isSome()) {
-      ctexpect(result->lit_type.get() == enum_type->_enum.repr,
-               inst->source_location,
-               "Enum member constant has incorrect type. Expected `"
-                   << enum_type->_enum.repr << "` got `"
-                   << result->lit_type.get() << "`");
+    if (result->lit_type.isSome() &&
+        result->lit_type.get() != enum_type->_enum.repr) {
+      fmtError(inst->source_location, {
+        _out << "Enum member constant has incorrect type. Expected `"
+             << enum_type->_enum.repr << "` got `" << result->lit_type.get()
+             << "`";
+      });
+      return ComptimeResult::Error;
     }
 
     result->lit_type = enum_type_id;
@@ -81,10 +96,12 @@ void computeEnumType(UIRComptime *state, UIRValue *inst,
 
   UIRLiteral *lit_out = frame->add(inst->id);
   lit_out->data = {.kind = UIRRawDataKind::TypeId, ._typeid = enum_type_id};
+
+  return ComptimeResult::Ok;
 }
 
-void computeUnionType(UIRComptime *state, UIRValue *inst,
-                      RIRTypeId union_type_id) {
+ComptimeResult computeUnionType(UIRComptime *state, UIRValue *inst,
+                                RIRTypeId union_type_id) {
   ComptimeStackFrame *frame = state->currentStack();
 
   // Setup extras
@@ -93,8 +110,12 @@ void computeUnionType(UIRComptime *state, UIRValue *inst,
   // Represent Type
   RIRType *union_type = state->analyser->rir_ctx->getType(union_type_id);
   UIRLiteral repr_lit = state->getValue(frame, inst->_union.repr_type);
-  ctexpect(repr_lit.data.kind == UIRRawDataKind::TypeId, inst->source_location,
-           "Union representation type must be of TypeId");
+  if (repr_lit.data.kind != UIRRawDataKind::TypeId) {
+    fmtError(inst->source_location,
+             { _out << "Union representation type must be of TypeId"; });
+    return ComptimeResult::Error;
+  }
+
   union_type->_union.repr = repr_lit.data._typeid;
 
   // Fields
@@ -106,11 +127,17 @@ void computeUnionType(UIRComptime *state, UIRValue *inst,
   for (size_t i = 0; i < inst->_union.variants.len; i++) {
     UIRStruct::Field *field = inst->_union.variants.ptr + i;
     UIRLiteral type_lit = state->getValue(frame, field->type);
-    ctexpect(type_lit.data.kind == UIRRawDataKind::TypeId,
-             inst->source_location, "Union variant type must be of TypeId");
+    if (type_lit.data.kind != UIRRawDataKind::TypeId) {
+      fmtError(inst->source_location,
+               { _out << "Union variant type must be of TypeId"; });
+      return ComptimeResult::Error;
+    }
+
     union_type->_union.variants.ptr[i] = type_lit.data._typeid;
   }
 
   UIRLiteral *lit_out = frame->add(inst->id);
   lit_out->data = {.kind = UIRRawDataKind::TypeId, ._typeid = union_type_id};
+
+  return ComptimeResult::Ok;
 }

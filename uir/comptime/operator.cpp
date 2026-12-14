@@ -2,6 +2,7 @@
 #include "../literal.hpp"
 #include "../uir.hpp"
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/rir.hpp"
 #include "rir/type.hpp"
 #include "uir/comptime/comptime.hpp"
@@ -13,8 +14,12 @@ UIRLiteral executeCastAs(UIRComptime *state, ComptimeStackFrame *frame,
                          UIRValue *inst) {
   UIRLiteral src = state->getValue(frame, inst->binop.lhs);
   UIRLiteral dstt = state->getValue(frame, inst->binop.rhs);
-  ctexpect(dstt.data.kind == UIRRawDataKind::TypeId, inst->source_location,
-           "Cast destination type must be of TypeId");
+  if (dstt.data.kind != UIRRawDataKind::TypeId) {
+    fmtError(inst->source_location, {
+      _out << "Cast destination type must be of TypeId !FIXME: Fatal!";
+    });
+    std::abort(); // FIXME: Return Error
+  }
 
   // Get types
   RIRType *dst_type = state->ctx->types->getPtr(dstt.data._typeid);
@@ -67,9 +72,11 @@ UIRLiteral executeCastAs(UIRComptime *state, ComptimeStackFrame *frame,
   }
   }
 
-  std::cerr << "Unhandled cast " << (uint32_t)src.data.kind << " -> "
-            << dstt.data._typeid << "\n";
-  std::abort();
+  fmtError(inst->source_location, {
+    _out << "Unhandled cast " << (uint32_t)src.data.kind << " -> "
+         << dstt.data._typeid << " !FIXME: Fatal!";
+  });
+  std::abort(); // FIXME: Return Error
 }
 
 UIRLiteral executeBinary(UIRComptime *state, ComptimeStackFrame *frame,
@@ -323,8 +330,10 @@ UIRLiteral executeBinary(UIRComptime *state, ComptimeStackFrame *frame,
   }
   }
 
-  std::cerr << "Opcode `" << (uint16_t)inst->binop.opcode
-            << "` cannot operate on `" << lhs_type << "` and `" << rhs_type
-            << "`\n";
-  std::abort();
+  fmtError(inst->source_location, {
+    _out << "Opcode `" << (uint16_t)inst->binop.opcode
+         << "` cannot operate on `" << lhs_type << "` and `" << rhs_type
+         << "` !FIXME: Fatal!";
+  });
+  std::abort(); // FIXME: Return Error
 }

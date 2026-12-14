@@ -1,4 +1,5 @@
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/literal.hpp"
@@ -81,9 +82,11 @@ Option<UIRLiteral> executeLookupValue(UIRComptime *state,
       }
     }
   } else if (parent_lit.data.kind != UIRRawDataKind::Namespace) {
-    ctexpect(false, inst->source_location,
-             "Lookup expects TypeId, Namespace, or Pointer got `"
-                 << (uint32_t)parent_lit.data.kind);
+    fmtError(inst->source_location, {
+      _out << "Lookup expects TypeId, Namespace, or Pointer got `"
+           << (uint32_t)parent_lit.data.kind << " !FIXME: Fatal!";
+    });
+    std::abort(); // FIXME: Return Error
   }
 
   // Get data
