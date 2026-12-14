@@ -1,5 +1,6 @@
 #include "common/debug.hpp"
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/type.hpp"
 #include "uir/literal.hpp"
 
@@ -47,8 +48,8 @@ Option<UIRLiteral> getBuiltinGlobalValue(UIRAnalyser *analyser,
     out.data = {.kind = UIRRawDataKind::Int,
                 ._int = (int64_t)analyser->environment->endianness};
   } else {
-    error(inst->source_location,
-          { _out << "Builtin variable `" << name << "` doesn't exist\n"; });
+    fmtError(inst->source_location,
+             { _out << "Builtin variable `" << name << "` doesn't exist\n"; });
     return {};
   }
 

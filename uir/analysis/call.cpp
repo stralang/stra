@@ -1,4 +1,5 @@
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/debug.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"

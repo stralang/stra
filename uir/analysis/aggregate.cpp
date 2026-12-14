@@ -1,6 +1,7 @@
 #include "../literal.hpp"
 #include "../uir.hpp"
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/rir.hpp"
 #include "uir/analysis/analysis.hpp"
 #include <cassert>
@@ -27,7 +28,8 @@ void analyseAggregate(UIRAnalyser *analyser, UIRValue *inst) {
   checkResolved(type_resolved);
   assert(type_resolved->kind == UIRResolvedKind::Literal);
   expect(type_resolved->literal.data.kind == UIRRawDataKind::TypeId,
-         type_inst->source_location, "Initializer type must be typeid");
+         type_inst->source_location,
+         { _out << "Initializer type must be typeid"; });
 
   RIRTypeId aggregate_type_id = type_resolved->literal.data._typeid;
   RIRType *aggregate_type = analyser->rir_ctx->getType(aggregate_type_id);
@@ -36,10 +38,12 @@ void analyseAggregate(UIRAnalyser *analyser, UIRValue *inst) {
   UIRValue *struct_inst = nullptr;
   if (inst->aggregate.names.ptr == nullptr) {
     expect(aggregate_type->kind == RIRTypeKind::Slice,
-           type_inst->source_location, "Cannot list initialize non-slice");
+           type_inst->source_location,
+           { _out << "Cannot list initialize non-slice"; });
   } else {
     expect(aggregate_type->kind == RIRTypeKind::Struct,
-           type_inst->source_location, "Cannot name initialize non-struct");
+           type_inst->source_location,
+           { _out << "Cannot name initialize non-struct"; });
     struct_inst = analyser->type_extras.get(aggregate_type_id)->creator;
   }
 
@@ -77,7 +81,7 @@ void analyseAggregate(UIRAnalyser *analyser, UIRValue *inst) {
     RIRType *out_type = analyser->rir_ctx->getType(out_inst->result);
     expect(out_type->compare(analyser->rir_ctx->types, expected_type),
            value_inst->source_location,
-           "Initializer value doesn't match element type");
+           { _out << "Initializer value doesn't match element type"; });
 
     // Set value
     out_values[index] = out_id;

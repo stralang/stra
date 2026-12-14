@@ -2,6 +2,7 @@
 #include "../uir.hpp"
 #include "common/debug.hpp"
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/rir.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
@@ -127,8 +128,8 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
     if (member->compare("tag")) {
       if (analyser->ctx->getType(ptr_type->_union.repr)->kind ==
           RIRTypeKind::Void) {
-        error(inst->source_location,
-              { _out << "Cannot get tag of tag-less union"; });
+        fmtError(inst->source_location,
+                 { _out << "Cannot get tag of tag-less union"; });
         Option<UIRResolved> out = UIRResolved{};
         out.setNone();
         return out;
@@ -154,8 +155,8 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
         RIRValueId out_id;
         if (inst->lookup.precedes_store) {
           if (original_ptr_type->pointer.const_pointee) {
-            error(inst->source_location,
-                  { _out << "Cannot update tag for constant union"; });
+            fmtError(inst->source_location,
+                     { _out << "Cannot update tag for constant union"; });
 
             Option<UIRResolved> out = UIRResolved{};
             out.setNone();

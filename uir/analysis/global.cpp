@@ -1,5 +1,6 @@
 #include "../uir.hpp"
 #include "define.hpp"
+#include "log.hpp"
 #include "rir/constant.hpp"
 #include "rir/debug.hpp"
 #include "rir/rir.hpp"

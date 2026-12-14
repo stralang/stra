@@ -1,4 +1,5 @@
 #include "define.hpp"
+#include "log.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/uir.hpp"
 
@@ -18,14 +19,16 @@ void computeUndefinedFnType(UIRAnalyser *analyser, UIRValue *fn_inst) {
       UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
       UIRLiteral arg_literal = analyser->comptime_state.execute(type_inst);
       expect(arg_literal.data.kind == UIRRawDataKind::TypeId,
-             type_inst->source_location, "Argument type must be a type");
+             type_inst->source_location,
+             { _out << "Argument type must be a type"; });
 
       info->parameter_types.push(arg_literal.data._typeid);
     } else if (inst->kind == UIRValueKind::RetType) {
       UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
       UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
       expect(type_literal.data.kind == UIRRawDataKind::TypeId,
-             type_inst->source_location, "Return type must be a type");
+             type_inst->source_location,
+             { _out << "Return type must be a type"; });
 
       return_type = type_literal.data._typeid;
       break;
@@ -50,9 +53,9 @@ void analyseFunction(UIRAnalyser *analyser, UIRValue *inst) {
   assert(inst->kind == UIRValueKind::Function);
   String link_name = getLinkName(analyser, inst);
 
-  expect(inst->function.attributes.builtin.isAbsent() ||
-             inst->function.undefined,
-         inst->source_location, "Builtin function must be undefined");
+  expect(
+      inst->function.attributes.builtin.isAbsent() || inst->function.undefined,
+      inst->source_location, { _out << "Builtin function must be undefined"; });
 
   if (inst->function.comptime) {
     return;
