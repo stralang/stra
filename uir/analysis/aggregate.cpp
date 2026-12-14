@@ -4,7 +4,6 @@
 #include "log.hpp"
 #include "rir/rir.hpp"
 #include "uir/analysis/analysis.hpp"
-#include <cassert>
 
 Option<size_t> getFieldIndex(UIRValue *_struct, String name) {
   for (size_t i = 0; i < _struct->_struct.fields.len; i++) {
@@ -26,8 +25,8 @@ void analyseAggregate(UIRAnalyser *analyser, UIRValue *inst) {
 
   UIRResolved *type_resolved = analyser->getResolvedInst(inst->aggregate.type);
   checkResolved(type_resolved);
-  assert(type_resolved->kind == UIRResolvedKind::Literal);
-  expect(type_resolved->literal.data.kind == UIRRawDataKind::TypeId,
+  expect(type_resolved->kind == UIRResolvedKind::Literal &&
+             type_resolved->literal.data.kind == UIRRawDataKind::TypeId,
          type_inst->source_location,
          { _out << "Initializer type must be typeid"; });
 

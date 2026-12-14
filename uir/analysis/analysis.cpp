@@ -135,7 +135,9 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     }
 
     // Generate runtime Load
-    assert(ptr_resolved->kind == UIRResolvedKind::Inst);
+    expect(ptr_resolved->kind == UIRResolvedKind::Inst,
+           ptr_inst->source_location,
+           { _out << "Cannot load from competime literal"; });
 
     RIRValue *resolved_ptr_inst =
         analyser->rir_ctx->getInst(ptr_resolved->inst);
@@ -319,7 +321,9 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     // Check Pointer
     UIRResolved *ptr_resolved = analyser->getResolvedInst(inst->range.ptr);
     checkResolved(ptr_resolved);
-    assert(ptr_resolved->kind == UIRResolvedKind::Inst);
+    expect(ptr_resolved->kind == UIRResolvedKind::Inst,
+           ptr_inst->source_location,
+           { _out << "Cannot range comptime literal"; });
 
     RIRValue *resolved_ptr_inst =
         analyser->rir_ctx->getInst(ptr_resolved->inst);

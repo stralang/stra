@@ -7,7 +7,6 @@
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/comptime/define.hpp"
-#include <cassert>
 
 Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
   // Get parent info
@@ -250,11 +249,13 @@ void analyseLookupValue(UIRAnalyser *analyser, UIRValue *inst) {
     }
 
     // Literal
-    assert(resolved.kind == UIRResolvedKind::Literal);
+    if (resolved.kind != UIRResolvedKind::Literal) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
 
     UIRLiteral result_lit = resolved.literal;
     if (result_lit.data.kind == UIRRawDataKind::Pointer) {
-      assert(result_lit.data.ptr.kind == UIRPlaceKind::Raw);
       result_lit.data = *result_lit.data.ptr.data;
       if (result_lit.lit_type.isSome()) {
         result_lit.lit_type =
