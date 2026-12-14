@@ -8,7 +8,6 @@
 #include "rir/constant.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
-#include "uir/analysis/log.hpp"
 #include "uir/comptime/log.hpp"
 #include <cstdlib>
 #include <iostream>
@@ -465,9 +464,11 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
   }
   }
 
-  std::cerr << "TODO: Implement compile-time execution of `" << std::hex
-            << (uint16_t)inst->kind << "`\n";
-  std::abort();
+  fmtError(inst->source_location, {
+    _out << "Unknown instruction `" << std::hex << (uint16_t)inst->kind
+         << "` hit during compile-time execution";
+  });
+  return ComptimeResult::Error;
 }
 
 ComptimeResult executeProgram(UIRComptime *state, UIRBlockId entrypoint_id) {
