@@ -1,0 +1,4 @@
+.*/tests/fail/math_mismatched_types.stra:4:17: \[0;31merror: \[0mLHS cannot operate with RHS
+ 4 | result := a + \[0;31mb;\[0m
+   | \[0;31m              ^^\[0m
+\[0;31m1 errors, exiting.\[0m

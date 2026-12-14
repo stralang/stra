@@ -1,0 +1,7 @@
+ct :: comptime fn() i32 {
+  return 1;
+}
+
+main :: fn() i32 {
+  return ct();
+}

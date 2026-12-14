@@ -1,0 +1,4 @@
+.*/tests/fail/comptime_fn_from_runtime.stra:6:12: \[0;31merror: \[0mCannot runtime analyse call to compile-time only function
+ 6 | return ct\[0;31m();\[0m
+   | \[0;31m         ^^^\[0m
+\[0;31m1 errors, exiting.\[0m

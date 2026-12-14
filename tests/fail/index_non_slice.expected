@@ -1,0 +1,4 @@
+.*/tests/fail/index_non_slice.stra:3:11: \[0;31merror: \[0mCannot index into non-slice
+ 3 | return a\[0;31m\[0];\[0m
+   | \[0;31m        ^^^^\[0m
+\[0;31m1 errors, exiting.\[0m

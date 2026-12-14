@@ -14,10 +14,16 @@ emitResult() {
   fi
 }
 
-checkExitCode() {
+checkSuccess() {
   ((total_count++))
   "$stra_path" tests/$1.stra --output build_test/test.out --run >/dev/null 2>&1
-  emitResult $1 $2 $?
+  emitResult $1 0 $?
+}
+
+checkFail() {
+  ((total_count++))
+  "$stra_path" tests/$1.stra --output build_test/test.out --run |& grep -qv -f tests/$1.expected
+  emitResult $1 1 $?
 }
 
 # Build stra
@@ -32,36 +38,40 @@ fi
 set +e
 
 # Run tests
-checkExitCode if 0
-checkExitCode for 0
-checkExitCode switch 0
-checkExitCode defer 0
-checkExitCode function 0
-checkExitCode struct 0
-checkExitCode enum 0
-checkExitCode union 0
-checkExitCode namespace 0
-checkExitCode pointer 0
-checkExitCode slice 0
-checkExitCode null 0
-checkExitCode const 0
-checkExitCode int_cast 0
-checkExitCode float_cast 0
-checkExitCode slice_cast 0
-checkExitCode struct_self_pointer 0
-checkExitCode typeid 0
-checkExitCode nested_lookup 0
+checkSuccess if
+checkSuccess for
+checkSuccess switch
+checkSuccess defer
+checkSuccess function
+checkSuccess struct
+checkSuccess enum
+checkSuccess union
+checkSuccess namespace
+checkSuccess pointer
+checkSuccess slice
+checkSuccess null
+checkSuccess const
+checkSuccess int_cast
+checkSuccess float_cast
+checkSuccess slice_cast
+checkSuccess struct_self_pointer
+checkSuccess typeid
+checkSuccess nested_lookup
 
-checkExitCode linking/import 0
-checkExitCode linking/link_name 0
-checkExitCode linking/mutual 0
+checkSuccess linking/import
+checkSuccess linking/link_name
+checkSuccess linking/mutual
 
-checkExitCode comptime/sizeof 0
-checkExitCode comptime/alignof 0
-checkExitCode comptime/comptime 0
-checkExitCode comptime/builtin_global 0
-checkExitCode comptime/recursion 0
-checkExitCode comptime/generated_type 0
+checkSuccess comptime/sizeof
+checkSuccess comptime/alignof
+checkSuccess comptime/comptime
+checkSuccess comptime/builtin_global
+checkSuccess comptime/recursion
+checkSuccess comptime/generated_type
+
+checkFail fail/math_mismatched_types
+checkFail fail/comptime_fn_from_runtime
+checkFail fail/index_non_slice
 
 # Cleanup
 set -e
