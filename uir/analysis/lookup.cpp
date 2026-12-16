@@ -25,9 +25,16 @@ Option<UIRResolved> analyseLookup(UIRAnalyser *analyser, UIRValue *inst) {
                        .inst = parent_resolved.literal.data.ptr.inst};
   } else if (parent_resolved.kind == UIRResolvedKind::Literal) {
     analyser->comptime_state.pushStack();
-    Option<UIRLiteral> opt_lit =
+    CTPoison<Option<UIRLiteral>> psn_opt_lit =
         executeLookupPtr(&analyser->comptime_state,
                          analyser->comptime_state.currentStack(), inst);
+    if (psn_opt_lit.isNone()) {
+      Option<UIRResolved> out = UIRResolved{};
+      out.setNone();
+      return out;
+    }
+
+    Option<UIRLiteral> opt_lit = psn_opt_lit.get();
     analyser->comptime_state.popStack();
 
     if (opt_lit.isNone()) {
@@ -270,8 +277,14 @@ void analyseLookupValue(UIRAnalyser *analyser, UIRValue *inst) {
   }
 
   analyser->comptime_state.pushStack();
-  Option<UIRLiteral> out_lit = executeLookupValue(
+  CTPoison<Option<UIRLiteral>> psn_out_lit = executeLookupValue(
       &analyser->comptime_state, analyser->comptime_state.currentStack(), inst);
+  if (psn_out_lit.isNone()) {
+    analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+    return;
+  }
+
+  Option<UIRLiteral> out_lit = psn_out_lit.get();
   analyser->comptime_state.popStack();
 
   if (out_lit.isNone()) {

@@ -49,7 +49,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     }
 
     // Get Type
-    UIRLiteral ty_lit = state->getValue(frame, inst->local_variable.type);
+    CTPoison<UIRLiteral> psn_ty_lit =
+        state->getValue(frame, inst->local_variable.type);
+    if (psn_ty_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral ty_lit = psn_ty_lit.get();
 
     // Confirm `ty_lit` is of `UIRLiteralKind::TypeId`
     if (ty_lit.data.kind != UIRRawDataKind::TypeId) {
@@ -64,8 +69,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     value_lit->lit_type = ty_lit.data._typeid;
 
     if (inst->local_variable.initial.isSome()) {
-      UIRLiteral lit =
+      CTPoison<UIRLiteral> psn_lit =
           state->getValue(frame, inst->local_variable.initial.get());
+      if (psn_lit.isNone()) {
+        return ComptimeResult::Error;
+      }
+      UIRLiteral lit = psn_lit.get();
       value_lit->data = lit.data;
 
       // Check initial type against type
@@ -118,7 +127,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     return ComptimeResult::Ok;
   }
   case UIRValueKind::Load: {
-    UIRLiteral ptr = state->getValue(frame, inst->load.ptr);
+    CTPoison<UIRLiteral> psn_ptr = state->getValue(frame, inst->load.ptr);
+    if (psn_ptr.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral ptr = psn_ptr.get();
+
     if (ptr.data.kind != UIRRawDataKind::Pointer) {
       fmtError(inst->source_location,
                { _out << "Pointer must be of pointer type"; });
@@ -150,8 +164,13 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     return ComptimeResult::Ok;
   }
   case UIRValueKind::Store: {
-    UIRLiteral ptr = state->getValue(frame, inst->store.ptr);
-    UIRLiteral value = state->getValue(frame, inst->store.value);
+    CTPoison<UIRLiteral> psn_ptr = state->getValue(frame, inst->store.ptr);
+    CTPoison<UIRLiteral> psn_value = state->getValue(frame, inst->store.value);
+    if (psn_ptr.isNone() || psn_value.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral ptr = psn_ptr.get();
+    UIRLiteral value = psn_value.get();
 
     if (ptr.lit_type.isSome()) {
       RIRType *ptr_type = state->analyser->rir_ctx->getType(ptr.lit_type.get());
@@ -175,7 +194,11 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     return ComptimeResult::Ok;
   }
   case UIRValueKind::Arg: {
-    UIRLiteral ty_lit = state->getValue(frame, inst->arg.type);
+    CTPoison<UIRLiteral> psn_ty_lit = state->getValue(frame, inst->arg.type);
+    if (psn_ty_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral ty_lit = psn_ty_lit.get();
     // TODO: Confirm `ty_lit` is of `UIRLiteralKind::TypeId`
     // TODO: Compare types
 
@@ -195,14 +218,23 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     return ComptimeResult::Ok;
   }
   case UIRValueKind::RetType: {
-    UIRLiteral ty_lit = state->getValue(frame, inst->ret_type.return_type);
+    CTPoison<UIRLiteral> psn_ty_lit =
+        state->getValue(frame, inst->ret_type.return_type);
+    if (psn_ty_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral ty_lit = psn_ty_lit.get();
     frame->ret_type = ty_lit.data._typeid;
 
     // TODO: Early return if this call's result is already cached
     return ComptimeResult::Ok;
   }
   case UIRValueKind::BinOp: {
-    *(frame->add(inst->id)) = executeBinary(state, frame, inst);
+    CTPoison<UIRLiteral> psn_result = executeBinary(state, frame, inst);
+    if (psn_result.isNone()) {
+      return ComptimeResult::Error;
+    }
+    *(frame->add(inst->id)) = psn_result.get();
     return ComptimeResult::Ok;
   }
   case UIRValueKind::Call: {
@@ -214,7 +246,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     if (callee_inst->kind == UIRValueKind::Function) {
       function = callee_inst;
     } else {
-      UIRLiteral fn = state->getValue(frame, inst->call.callee);
+      CTPoison<UIRLiteral> psn_fn = state->getValue(frame, inst->call.callee);
+      if (psn_fn.isNone()) {
+        return ComptimeResult::Error;
+      }
+      UIRLiteral fn = psn_fn.get();
+
       if (fn.data.kind != UIRRawDataKind::Function) {
         fmtError(inst->source_location,
                  { _out << "Callee must be a function"; });
@@ -226,7 +263,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     // Inject Arguments
     for (size_t i = 0; i < inst->call.arguments.len; i++) {
       UIRValueId arg = inst->call.arguments.ptr[i];
-      UIRLiteral value = state->getValue(frame, arg);
+      CTPoison<UIRLiteral> psn_value = state->getValue(frame, arg);
+      if (psn_value.isNone()) {
+        return ComptimeResult::Error;
+      }
+      UIRLiteral value = psn_value.get();
+
       state->currentStack()->inject(value);
     }
 
@@ -243,8 +285,14 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     return ComptimeResult::Ok;
   }
   case UIRValueKind::LookupPtr: {
-    Option<UIRLiteral> lit = executeLookupPtr(state, frame, inst);
-    if (lit.isNone()) {
+    CTPoison<Option<UIRLiteral>> psn_opt_lit =
+        executeLookupPtr(state, frame, inst);
+    if (psn_opt_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+
+    Option<UIRLiteral> opt_lit = psn_opt_lit.get();
+    if (opt_lit.isNone()) {
       fmtError(inst->source_location, {
         _out << "Couldn't find member of name \"" << inst->lookup.member
              << "\"";
@@ -252,12 +300,18 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
       return ComptimeResult::Error;
     }
 
-    *(frame->add(inst->id)) = lit.get();
+    *(frame->add(inst->id)) = opt_lit.get();
     return ComptimeResult::Ok;
   }
   case UIRValueKind::LookupValue: {
-    Option<UIRLiteral> lit = executeLookupValue(state, frame, inst);
-    if (lit.isNone()) {
+    CTPoison<Option<UIRLiteral>> psn_opt_lit =
+        executeLookupValue(state, frame, inst);
+    if (psn_opt_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+
+    Option<UIRLiteral> opt_lit = psn_opt_lit.get();
+    if (opt_lit.isNone()) {
       fmtError(inst->source_location, {
         _out << "Couldn't find member of name \"" << inst->lookup.member
              << "\"";
@@ -265,13 +319,19 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
       return ComptimeResult::Error;
     }
 
-    *(frame->add(inst->id)) = lit.get();
+    *(frame->add(inst->id)) = opt_lit.get();
     return ComptimeResult::Ok;
   }
   case UIRValueKind::Return: {
     UIRLiteral result;
     if (inst->ret.value.isSome()) {
-      result = state->getValue(frame, inst->ret.value.get());
+      CTPoison<UIRLiteral> psn_result =
+          state->getValue(frame, inst->ret.value.get());
+      if (psn_result.isNone()) {
+        return ComptimeResult::Error;
+      }
+
+      result = psn_result.get();
     } else {
       result.lit_type =
           state->analyser->rir_ctx->types->push({.kind = RIRTypeKind::Void});
@@ -304,8 +364,13 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     UIRResolved *resolved_inst =
         state->analyser->getResolvedInst(inst->_typeof);
     if (resolved_inst == nullptr) {
-      UIRLiteral comptime_result = state->getValue(frame, inst->_typeof);
-      infer_from = comptime_result;
+      CTPoison<UIRLiteral> psn_comptime_result =
+          state->getValue(frame, inst->_typeof);
+      if (psn_comptime_result.isNone()) {
+        return ComptimeResult::Error;
+      }
+
+      infer_from = psn_comptime_result.get();
     } else if (resolved_inst->kind == UIRResolvedKind::Inst) {
       // Get type from instruction
       RIRValue *rir_inst =
@@ -363,7 +428,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
   }
 
   case UIRValueKind::GlobalVariable: {
-    *(frame->add(inst->id)) = state->getValue(nullptr, inst->id);
+    CTPoison<UIRLiteral> psn_result = state->getValue(nullptr, inst->id);
+    if (psn_result.isNone()) {
+      return ComptimeResult::Error;
+    }
+
+    *(frame->add(inst->id)) = psn_result.get();
     return ComptimeResult::Ok;
   }
 
@@ -376,7 +446,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     break;
   }
   case UIRValueKind::Pointer: {
-    UIRLiteral lit = state->getValue(frame, inst->pointer.pointee);
+    CTPoison<UIRLiteral> psn_lit =
+        state->getValue(frame, inst->pointer.pointee);
+    if (psn_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral lit = psn_lit.get();
 
     UIRLiteral *lit_out = frame->add(inst->id);
     lit_out->data.kind = UIRRawDataKind::TypeId;
@@ -420,7 +495,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     RIRType raw_type = {.kind =
                             RIRTypeKind::Slice}; // TODO: Readd constant types
 
-    UIRLiteral element = state->getValue(frame, inst->slice.element);
+    CTPoison<UIRLiteral> psn_element =
+        state->getValue(frame, inst->slice.element);
+    if (psn_element.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral element = psn_element.get();
     if (element.data.kind != UIRRawDataKind::TypeId) {
       fmtError(inst->source_location,
                { _out << "Slice element type must be of TypeId"; });
@@ -432,7 +512,12 @@ ComptimeResult execute(UIRComptime *state, UIRValue *inst) {
     if (inst->slice.is_pointer) {
       raw_type.slice.length = -1;
     } else if (inst->slice.length.isSome()) {
-      UIRLiteral length = state->getValue(frame, inst->slice.length.get());
+      CTPoison<UIRLiteral> psn_length =
+          state->getValue(frame, inst->slice.length.get());
+      if (psn_length.isNone()) {
+        return ComptimeResult::Error;
+      }
+      UIRLiteral length = psn_length.get();
 
       if (length.data.kind != UIRRawDataKind::Int) {
         fmtError(inst->source_location,
@@ -488,7 +573,13 @@ ComptimeResult executeProgram(UIRComptime *state, UIRBlockId entrypoint_id) {
     } else if (inst->kind == UIRValueKind::CondBranch) {
       pc = 0;
 
-      UIRLiteral cond = state->getValue(frame, inst->condbr.condition);
+      CTPoison<UIRLiteral> opt_cond =
+          state->getValue(frame, inst->condbr.condition);
+      if (opt_cond.isNone()) { // Handle Poisoned
+        return ComptimeResult::Error;
+      }
+      UIRLiteral cond = opt_cond.get();
+
       if (cond.data.kind != UIRRawDataKind::Bool) {
         fmtError(inst->source_location,
                  { _out << "Condition was not boolean"; });
@@ -513,16 +604,26 @@ ComptimeResult executeProgram(UIRComptime *state, UIRBlockId entrypoint_id) {
   return ComptimeResult::Ok;
 }
 
-UIRLiteral **executeGetReturn(UIRComptime *state, UIRValue *inst) {
-  execute(state, inst);
+CTPoison<UIRLiteral **> executeGetReturn(UIRComptime *state, UIRValue *inst) {
+  ComptimeResult result = execute(state, inst);
+  if (result == ComptimeResult::Error) {
+    return {};
+  }
+
   return state->currentStack()->values.back();
 }
 
-UIRLiteral UIRComptime::execute(UIRValue *inst) {
+CTPoison<UIRLiteral> UIRComptime::execute(UIRValue *inst) {
   this->pushStack();
-  UIRLiteral result = **executeGetReturn(this, inst);
-  this->popStack();
+  Option<UIRLiteral **> opt_result = executeGetReturn(this, inst);
+  if (opt_result.isNone()) {
+    this->popStack();
+    return {};
+  }
 
+  UIRLiteral result = **opt_result.get();
+
+  this->popStack();
   return result;
 }
 
@@ -553,7 +654,8 @@ ComptimeStackFrame *UIRComptime::currentStack() {
   return this->call_stack.back();
 }
 
-UIRLiteral UIRComptime::getValue(ComptimeStackFrame *frame, UIRValueId from) {
+CTPoison<UIRLiteral> UIRComptime::getValue(ComptimeStackFrame *frame,
+                                           UIRValueId from) {
   size_t *opt_idx = frame->lookup.get(from);
   if (opt_idx != nullptr) {
     return *frame->values.getUnchecked(*opt_idx);
@@ -564,10 +666,12 @@ UIRLiteral UIRComptime::getValue(ComptimeStackFrame *frame, UIRValueId from) {
   // Get Instruction
   UIRValue *from_inst = this->ctx->getInst(from);
   if (from_inst->kind == UIRValueKind::Function) {
-    return {.data = {.kind = UIRRawDataKind::Function, .function = from}};
+    return UIRLiteral{
+        .data = {.kind = UIRRawDataKind::Function, .function = from}};
   } else if (from_inst->kind == UIRValueKind::Namespace) {
-    return {.data = {.kind = UIRRawDataKind::Namespace,
-                     ._namespace = from_inst->_namespace.definitions}};
+    return UIRLiteral{
+        .data = {.kind = UIRRawDataKind::Namespace,
+                 ._namespace = from_inst->_namespace.definitions}};
   }
 
   // Get Resolved data
@@ -619,9 +723,8 @@ UIRLiteral UIRComptime::getValue(ComptimeStackFrame *frame, UIRValueId from) {
     return lit_out;
   }
 
-  this->logger->error(
-      str("Failed to get value during compile-time [FIXME: Fatal]"),
-      from_inst->source_location);
+  this->logger->error(str("Failed to get comptime value"),
+                      from_inst->source_location);
   this->analyser->error_count += 1;
-  std::abort(); // FIXME: Return Error
+  return {};
 }

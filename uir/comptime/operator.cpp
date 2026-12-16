@@ -10,10 +10,16 @@
 #include <cmath>
 #include <iostream>
 
-UIRLiteral executeCastAs(UIRComptime *state, ComptimeStackFrame *frame,
-                         UIRValue *inst) {
-  UIRLiteral src = state->getValue(frame, inst->binop.lhs);
-  UIRLiteral dstt = state->getValue(frame, inst->binop.rhs);
+CTPoison<UIRLiteral> executeCastAs(UIRComptime *state,
+                                   ComptimeStackFrame *frame, UIRValue *inst) {
+  CTPoison<UIRLiteral> psn_src = state->getValue(frame, inst->binop.lhs);
+  CTPoison<UIRLiteral> psn_dstt = state->getValue(frame, inst->binop.rhs);
+  if (psn_src.isNone() || psn_dstt.isNone()) {
+    return {};
+  }
+  UIRLiteral src = psn_src.get();
+  UIRLiteral dstt = psn_dstt.get();
+
   if (dstt.data.kind != UIRRawDataKind::TypeId) {
     fmtError(inst->source_location, {
       _out << "Cast destination type must be of TypeId !FIXME: Fatal!";
@@ -79,14 +85,19 @@ UIRLiteral executeCastAs(UIRComptime *state, ComptimeStackFrame *frame,
   std::abort(); // FIXME: Return Error
 }
 
-UIRLiteral executeBinary(UIRComptime *state, ComptimeStackFrame *frame,
-                         UIRValue *inst) {
+CTPoison<UIRLiteral> executeBinary(UIRComptime *state,
+                                   ComptimeStackFrame *frame, UIRValue *inst) {
   if (inst->binop.opcode == UIROpcode::As) {
     return executeCastAs(state, frame, inst);
   }
 
-  UIRLiteral lhs = state->getValue(frame, inst->binop.lhs);
-  UIRLiteral rhs = state->getValue(frame, inst->binop.rhs);
+  CTPoison<UIRLiteral> psn_lhs = state->getValue(frame, inst->binop.lhs);
+  CTPoison<UIRLiteral> psn_rhs = state->getValue(frame, inst->binop.rhs);
+  if (psn_lhs.isNone() || psn_rhs.isNone()) {
+    return {};
+  }
+  UIRLiteral lhs = psn_lhs.get();
+  UIRLiteral rhs = psn_rhs.get();
 
   // Get types
   RIRType *lhs_type = nullptr;

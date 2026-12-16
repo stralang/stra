@@ -25,7 +25,13 @@ void analyseCast(UIRAnalyser *analyser, UIRValue *inst) {
 
   // Execute comptime
   if (lhs_resolved->kind == UIRResolvedKind::Literal) {
-    UIRLiteral lit = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_lit = analyser->comptime_state.execute(inst);
+    if (psn_lit.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+
+    UIRLiteral lit = psn_lit.get();
     analyser->addResolvedInst(
         inst->id, {.kind = UIRResolvedKind::Literal, .literal = lit});
     return;
@@ -169,7 +175,13 @@ void analyseBinary(UIRAnalyser *analyser, UIRValue *inst) {
   // Execute comptime
   if (lhs_resolved->kind == UIRResolvedKind::Literal &&
       rhs_resolved->kind == UIRResolvedKind::Literal) {
-    UIRLiteral lit = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_lit = analyser->comptime_state.execute(inst);
+    if (psn_lit.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+
+    UIRLiteral lit = psn_lit.get();
     analyser->addResolvedInst(
         inst->id, {.kind = UIRResolvedKind::Literal, .literal = lit});
     return;
@@ -378,7 +390,12 @@ void analyseUnary(UIRAnalyser *analyser, UIRValue *inst) {
 
   // Comptime
   if (child_resolved->kind == UIRResolvedKind::Literal) {
-    UIRLiteral lit = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_lit = analyser->comptime_state.execute(inst);
+    if (psn_lit.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral lit = psn_lit.get();
 
     if (lit.lit_type.isSome()) {
       RIRConstant rir_const =

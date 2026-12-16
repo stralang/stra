@@ -1,6 +1,7 @@
 #include "define.hpp"
 #include "log.hpp"
 #include "uir/analysis/analysis.hpp"
+#include "uir/literal.hpp"
 #include "uir/uir.hpp"
 
 void computeUndefinedFnType(UIRAnalyser *analyser, UIRValue *fn_inst) {
@@ -17,7 +18,14 @@ void computeUndefinedFnType(UIRAnalyser *analyser, UIRValue *fn_inst) {
 
     if (inst->kind == UIRValueKind::Arg) {
       UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
-      UIRLiteral arg_literal = analyser->comptime_state.execute(type_inst);
+      CTPoison<UIRLiteral> psn_arg_literal =
+          analyser->comptime_state.execute(type_inst);
+      if (psn_arg_literal.isNone()) {
+        analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+        return;
+      }
+      UIRLiteral arg_literal = psn_arg_literal.get();
+
       expect(arg_literal.data.kind == UIRRawDataKind::TypeId,
              type_inst->source_location,
              { _out << "Argument type must be a type"; });
@@ -25,7 +33,14 @@ void computeUndefinedFnType(UIRAnalyser *analyser, UIRValue *fn_inst) {
       info->parameter_types.push(arg_literal.data._typeid);
     } else if (inst->kind == UIRValueKind::RetType) {
       UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
-      UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
+      CTPoison<UIRLiteral> psn_type_literal =
+          analyser->comptime_state.execute(type_inst);
+      if (psn_type_literal.isNone()) {
+        analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+        return;
+      }
+      UIRLiteral type_literal = psn_type_literal.get();
+
       expect(type_literal.data.kind == UIRRawDataKind::TypeId,
              type_inst->source_location,
              { _out << "Return type must be a type"; });

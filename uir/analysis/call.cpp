@@ -3,12 +3,19 @@
 #include "rir/debug.hpp"
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
+#include "uir/literal.hpp"
 #include "uir/uir.hpp"
 
 void analyseComptimeCall(UIRAnalyser *analyser, UIRValue *inst,
                          UIRValue *callee_inst) {
   if (callee_inst->function.attributes.implied_comptime) {
-    UIRLiteral lit = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_lit = analyser->comptime_state.execute(inst);
+    if (psn_lit.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral lit = psn_lit.get();
+
     analyser->addResolvedInst(
         inst->id, {.kind = UIRResolvedKind::Literal, .literal = lit});
     return;

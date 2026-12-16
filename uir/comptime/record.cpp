@@ -3,6 +3,7 @@
 #include "rir/type.hpp"
 #include "uir/analysis/analysis.hpp"
 #include "uir/comptime/comptime.hpp"
+#include "uir/literal.hpp"
 
 ComptimeResult computeStructType(UIRComptime *state, UIRValue *inst,
                                  RIRTypeId struct_type_id) {
@@ -25,7 +26,12 @@ ComptimeResult computeStructType(UIRComptime *state, UIRValue *inst,
   };
   for (size_t i = 0; i < inst->_struct.fields.len; i++) {
     UIRStruct::Field *field = inst->_struct.fields.ptr + i;
-    UIRLiteral type_lit = state->getValue(frame, field->type);
+    CTPoison<UIRLiteral> psn_type_lit = state->getValue(frame, field->type);
+    if (psn_type_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral type_lit = psn_type_lit.get();
+
     if (type_lit.data.kind != UIRRawDataKind::TypeId) {
       fmtError(inst->source_location,
                { _out << "Struct field type must be of TypeId"; });
@@ -51,7 +57,13 @@ ComptimeResult computeEnumType(UIRComptime *state, UIRValue *inst,
 
   // Represent Type
   RIRType *enum_type = state->analyser->rir_ctx->getType(enum_type_id);
-  UIRLiteral repr_lit = state->getValue(frame, inst->_enum.repr_type);
+  CTPoison<UIRLiteral> psn_repr_lit =
+      state->getValue(frame, inst->_enum.repr_type);
+  if (psn_repr_lit.isNone()) {
+    return ComptimeResult::Error;
+  }
+  UIRLiteral repr_lit = psn_repr_lit.get();
+
   if (repr_lit.data.kind != UIRRawDataKind::TypeId) {
     fmtError(inst->source_location,
              { _out << "Enum representation type must be of TypeId"; });
@@ -72,8 +84,12 @@ ComptimeResult computeEnumType(UIRComptime *state, UIRValue *inst,
 
     UIRLiteral *result = members.ptr + i;
     if (member->constant.isSome()) {
-      *result = **executeGetReturn(state,
-                                   state->ctx->getInst(member->constant.get()));
+      CTPoison<UIRLiteral **> psn_result =
+          executeGetReturn(state, state->ctx->getInst(member->constant.get()));
+      if (psn_result.isNone()) {
+        return ComptimeResult::Error;
+      }
+      *result = **psn_result.get();
     } else {
       result->data = {.kind = UIRRawDataKind::Int, ._int = next_value};
     }
@@ -109,7 +125,13 @@ ComptimeResult computeUnionType(UIRComptime *state, UIRValue *inst,
 
   // Represent Type
   RIRType *union_type = state->analyser->rir_ctx->getType(union_type_id);
-  UIRLiteral repr_lit = state->getValue(frame, inst->_union.repr_type);
+  CTPoison<UIRLiteral> psn_repr_lit =
+      state->getValue(frame, inst->_union.repr_type);
+  if (psn_repr_lit.isNone()) {
+    return ComptimeResult::Error;
+  }
+  UIRLiteral repr_lit = psn_repr_lit.get();
+
   if (repr_lit.data.kind != UIRRawDataKind::TypeId) {
     fmtError(inst->source_location,
              { _out << "Union representation type must be of TypeId"; });
@@ -126,7 +148,12 @@ ComptimeResult computeUnionType(UIRComptime *state, UIRValue *inst,
   };
   for (size_t i = 0; i < inst->_union.variants.len; i++) {
     UIRStruct::Field *field = inst->_union.variants.ptr + i;
-    UIRLiteral type_lit = state->getValue(frame, field->type);
+    CTPoison<UIRLiteral> psn_type_lit = state->getValue(frame, field->type);
+    if (psn_repr_lit.isNone()) {
+      return ComptimeResult::Error;
+    }
+    UIRLiteral type_lit = psn_type_lit.get();
+
     if (type_lit.data.kind != UIRRawDataKind::TypeId) {
       fmtError(inst->source_location,
                { _out << "Union variant type must be of TypeId"; });

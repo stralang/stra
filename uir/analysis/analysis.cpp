@@ -81,7 +81,14 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
   switch (inst->kind) {
   case UIRValueKind::LocalVariable: {
     UIRValue *type_inst = analyser->ctx->getInst(inst->local_variable.type);
-    UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
+    CTPoison<UIRLiteral> psn_type_literal =
+        analyser->comptime_state.execute(type_inst);
+    if (psn_type_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral type_literal = psn_type_literal.get();
+
     expect(type_literal.data.kind == UIRRawDataKind::TypeId,
            type_inst->source_location,
            { _out << "Field type must be a typeid"; });
@@ -128,7 +135,13 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     checkResolved(ptr_resolved);
     if (ptr_resolved->kind == UIRResolvedKind::Literal) {
       // Fold comptime pointer
-      UIRLiteral out = analyser->comptime_state.execute(inst);
+      CTPoison<UIRLiteral> psn_out = analyser->comptime_state.execute(inst);
+      if (psn_out.isNone()) {
+        analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+        return;
+      }
+      UIRLiteral out = psn_out.get();
+
       analyser->addResolvedInst(
           inst->id, {.kind = UIRResolvedKind::Literal, .literal = out});
       break;
@@ -210,7 +223,14 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
   }
   case UIRValueKind::Arg: {
     UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
-    UIRLiteral arg_literal = analyser->comptime_state.execute(type_inst);
+    CTPoison<UIRLiteral> psn_arg_literal =
+        analyser->comptime_state.execute(type_inst);
+    if (psn_arg_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral arg_literal = psn_arg_literal.get();
+
     expect(arg_literal.data.kind == UIRRawDataKind::TypeId,
            type_inst->source_location,
            { _out << "Argument type must be a type"; });
@@ -228,7 +248,14 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
   }
   case UIRValueKind::RetType: {
     UIRValue *type_inst = analyser->ctx->getInst(inst->arg.type);
-    UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
+    CTPoison<UIRLiteral> psn_type_literal =
+        analyser->comptime_state.execute(type_inst);
+    if (psn_type_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral type_literal = psn_type_literal.get();
+
     expect(type_literal.data.kind == UIRRawDataKind::TypeId,
            type_inst->source_location,
            { _out << "Return type must be a type"; });
@@ -521,7 +548,14 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
       UIRValue *on_val = analyser->ctx->getInst(inst->_switch.onvals.ptr[i]);
       analyse(analyser, on_val);
 
-      UIRLiteral onval_literal = analyser->comptime_state.execute(on_val);
+      CTPoison<UIRLiteral> psn_onval_literal =
+          analyser->comptime_state.execute(on_val);
+      if (psn_onval_literal.isNone()) {
+        analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+        return;
+      }
+      UIRLiteral onval_literal = psn_onval_literal.get();
+
       if (onval_literal.lit_type.isSome()) {
         expect(expected_type->compare(analyser->rir_ctx->types,
                                       onval_literal.lit_type.get()),
@@ -596,7 +630,12 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
   }
 
   case UIRValueKind::Comptime: {
-    UIRLiteral literal = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_literal = analyser->comptime_state.execute(inst);
+    if (psn_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral literal = psn_literal.get();
 
     switch (literal.data.kind) {
     case UIRRawDataKind::Void:
@@ -624,7 +663,13 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     break;
   }
   case UIRValueKind::TypeOf: {
-    UIRLiteral literal = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_literal = analyser->comptime_state.execute(inst);
+    if (psn_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral literal = psn_literal.get();
+
     analyser->addResolvedInst(
         inst->id, {.kind = UIRResolvedKind::Literal, .literal = literal});
     break;
@@ -713,7 +758,13 @@ void analyse(UIRAnalyser *analyser, UIRValue *inst) {
     break;
   }
   case UIRValueKind::Namespace: {
-    UIRLiteral lit = analyser->comptime_state.execute(inst);
+    CTPoison<UIRLiteral> psn_lit = analyser->comptime_state.execute(inst);
+    if (psn_lit.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral lit = psn_lit.get();
+
     analyser->addResolvedInst(
         inst->id, {.kind = UIRResolvedKind::Literal, .literal = lit});
 

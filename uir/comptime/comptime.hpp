@@ -11,6 +11,8 @@
 struct UIRAnalyser; // Forward Declaration
 struct UIRComptime; // Forward Declaration
 
+template <typename T> using CTPoison = Option<T>;
+
 struct ComptimeStackFrame {
   HashMap<UIRValueId, size_t> lookup;
   ArrayList<UIRLiteral *> values;
@@ -55,7 +57,7 @@ struct UIRComptime {
   Logger *logger;
   UIRContext *ctx;
 
-  UIRLiteral execute(UIRValue *inst);
+  CTPoison<UIRLiteral> execute(UIRValue *inst);
 
   void init(Allocator *allocator, DynamicArena *arena);
   void deinit();
@@ -64,5 +66,5 @@ struct UIRComptime {
   void popStack();
   ComptimeStackFrame *currentStack();
 
-  UIRLiteral getValue(ComptimeStackFrame *frame, UIRValueId from);
+  CTPoison<UIRLiteral> getValue(ComptimeStackFrame *frame, UIRValueId from);
 };

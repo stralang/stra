@@ -46,16 +46,29 @@ Option<UIRLiteral> executeLookup(UIRComptime *state, ComptimeStackFrame *frame,
   return {};
 }
 
-Option<UIRLiteral> executeLookupPtr(UIRComptime *state,
-                                    ComptimeStackFrame *frame, UIRValue *inst) {
-  UIRLiteral parent_lit = state->getValue(frame, inst->lookup.parent);
+CTPoison<Option<UIRLiteral>> executeLookupPtr(UIRComptime *state,
+                                              ComptimeStackFrame *frame,
+                                              UIRValue *inst) {
+  CTPoison<UIRLiteral> psn_parent_lit =
+      state->getValue(frame, inst->lookup.parent);
+  if (psn_parent_lit.isNone()) {
+    return {};
+  }
+
+  UIRLiteral parent_lit = psn_parent_lit.get();
   return executeLookup(state, frame, parent_lit, &inst->lookup.member);
 }
 
-Option<UIRLiteral> executeLookupValue(UIRComptime *state,
-                                      ComptimeStackFrame *frame,
-                                      UIRValue *inst) {
-  UIRLiteral parent_lit = state->getValue(frame, inst->lookup.parent);
+CTPoison<Option<UIRLiteral>> executeLookupValue(UIRComptime *state,
+                                                ComptimeStackFrame *frame,
+                                                UIRValue *inst) {
+  CTPoison<UIRLiteral> psn_parent_lit =
+      state->getValue(frame, inst->lookup.parent);
+  if (psn_parent_lit.isNone()) {
+    return {};
+  }
+
+  UIRLiteral parent_lit = psn_parent_lit.get();
   if (parent_lit.data.kind == UIRRawDataKind::Pointer) {
     if (parent_lit.data.ptr.kind == UIRPlaceKind::Raw &&
         parent_lit.data.ptr.data->kind == UIRRawDataKind::TypeId) {
@@ -77,7 +90,7 @@ Option<UIRLiteral> executeLookupValue(UIRComptime *state,
       for (size_t i = 0; i < enum_inst->_enum.members.len; i++) {
         UIREnum::Member *enum_member = enum_inst->_enum.members.ptr + i;
         if (enum_member->name.compare(inst->lookup.member)) {
-          return extras->constants.ptr[i];
+          return {extras->constants.ptr[i]};
         }
       }
     }
@@ -98,7 +111,7 @@ Option<UIRLiteral> executeLookupValue(UIRComptime *state,
 
   UIRLiteral lit = opt_lit.get();
   if (lit.data.kind == UIRRawDataKind::TypeId) {
-    return lit;
+    return {lit};
   }
 
   // Load from pointer
@@ -106,5 +119,5 @@ Option<UIRLiteral> executeLookupValue(UIRComptime *state,
 
   UIRPlace place = lit.data.ptr;
   assert(place.kind == UIRPlaceKind::Raw);
-  return UIRLiteral{.data = *place.data, .lit_type = lit.lit_type};
+  return {UIRLiteral{.data = *place.data, .lit_type = lit.lit_type}};
 }

@@ -94,7 +94,13 @@ void analyseGlobal(UIRAnalyser *analyser, UIRValue *inst) {
     // Get Type
     UIRValue *type_inst =
         analyser->ctx->getInst(inst->global_variable.type.get());
-    UIRLiteral type_literal = analyser->comptime_state.execute(type_inst);
+    CTPoison<UIRLiteral> psn_type_literal =
+        analyser->comptime_state.execute(type_inst);
+    if (psn_type_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral type_literal = psn_type_literal.get();
     typeId.setSome(type_literal.data._typeid);
 
     expect(type_literal.data.kind == UIRRawDataKind::TypeId,
@@ -111,7 +117,14 @@ void analyseGlobal(UIRAnalyser *analyser, UIRValue *inst) {
     // Get Initial
     UIRValue *const_inst =
         analyser->ctx->getInst(inst->global_variable.constant.get());
-    UIRLiteral const_literal = analyser->comptime_state.execute(const_inst);
+    CTPoison<UIRLiteral> psn_const_literal =
+        analyser->comptime_state.execute(const_inst);
+    if (psn_const_literal.isNone()) {
+      analyser->addResolvedInst(inst->id, {.kind = UIRResolvedKind::Poison});
+      return;
+    }
+    UIRLiteral const_literal = psn_const_literal.get();
+
     analyser->addResolvedInst(const_inst->id, {.kind = UIRResolvedKind::Literal,
                                                .literal = const_literal});
 
